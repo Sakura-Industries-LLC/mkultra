@@ -15,7 +15,7 @@ measures the per-run clones of the cache database that phase 26 added.
 
 * Tracing makes a compile-heavy build 15 to 25 percent slower while the command runs,
   and a no-op build that only checks file metadata about twice as slow.
-  The rest of a `mku build` run, from starting to recording and the confirming pass, adds 32 to 176 milliseconds.
+  The rest of an `mku build` run, from starting to recording and the confirming pass, adds 32 to 176 milliseconds.
 * A cache check of an unchanged step takes 13 to 45 milliseconds for steps with up to 8,485 recorded paths,
   well below the untraced build it replaces.
 * Discovery walks 102,551 directories and 402,500 files and finds 2,500 `mkultra.md` files in 0.145 seconds.
@@ -224,7 +224,7 @@ recording the state of every touched path, and the confirming pass.
 
 ## Cache checks
 
-A check is a `mku build` of the same target again, every step a cache hit.
+A check is an `mku build` of the same target again, every step a cache hit.
 
 | Build | Recorded paths | Database | Check | Check after a change of metadata only |
 | --- | --- | --- | --- | --- |

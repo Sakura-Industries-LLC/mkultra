@@ -31,7 +31,7 @@ mku execute --compact --json --output=deps.json -- cargo build
   and reason about its dependencies without parsing raw `strace` logs.
 * **Evaluating MKUltra before migrating a build**: `mku execute` uses the exact same tracer and access kinds as `mku build`,
   without requiring any changes to your existing build setup.
-  Keep in mind that a `mku build` record of the same command can still differ: a build runs the command in its task environment,
+  Keep in mind that an `mku build` record of the same command can still differ: a build runs the command in its task environment,
   resolves executables using the task's `PATH`, wires `stdin` to configured text, bytes, a file, or `/dev/null`,
   pipes stdout and stderr, and filters out paths matching the step's `ignore` patterns.
   You can use `mku execute` on its own or adopt `mkultra.md` incrementally.

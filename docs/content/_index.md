@@ -47,7 +47,7 @@ Build tagged tasks, run named tasks, and render their Markdown docs in the termi
 mku list                       # Show runnable tasks and build tags
 mku build ci                   # First run executes `wc`; second run hits cache
 mku build ci --help            # Render `## Tag: ci` docs and its tasks
-mku run greet -- mkultra          # Run `greet` with `task.args = ["mkultra"]`
+mku run greet -- mkultra       # Run `greet` with `task.args = ["mkultra"]`
 mku run greet --help           # Render the Markdown docs for `greet`
 mku why count-words            # Explain why `count-words` ran or was cached
 ```

@@ -133,7 +133,7 @@ run("cargo", "fmt", "--all", mode, expect=[0])
   and call `fail(...)`.
   Unchecked non-zero exits warn at the end of the build (or fail under `--fail-unchecked`).
 * **Held failures**: During `mku build`, failures are held
-  and printed cleanly in summary blocks at the end with the last 40 lines of output and a `mku why <name>` pointer.
+  and printed cleanly in summary blocks at the end with the last 40 lines of output and an `mku why <name>` pointer.
 
 [starlark-spec]: https://github.com/bazelbuild/starlark/blob/master/spec.md "The Starlark language specification"
 [starlark-dialect]: https://docs.rs/starlark/0.14.2/starlark/syntax/struct.Dialect.html "Dialect, in the starlark crate"

@@ -68,7 +68,7 @@ If MKUltra is already installed, run `mku run install-tools` or `mise install` t
 Run `mku build fix ci` directly.
 You can also install each pinned tool with its named task.
 Node.js and npm must be available for mise's cspell backend.
-No mku build target installs tools automatically.
+No `mku build` target installs tools automatically.
 
 Cargo, nightly rustfmt, and Zola must already be installed.
 No project Cargo command requires an up-to-date lock file; Cargo may refresh `Cargo.lock`, which is committed.

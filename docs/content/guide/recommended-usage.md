@@ -188,7 +188,7 @@ When a cached task runs unexpectedly, follow this short loop:
 MKUltra is designed to give agents fast, complete feedback without flooding their context window:
 
 * `mku list`, `mku run <name> --help`, and `mku build <tag> --help` expose exact task and tag documentation without guessing.
-* Successful builds print only a few lines; failures print the last 40 lines of output plus a `mku why <name>` pointer.
+* Successful builds print only a few lines; failures print the last 40 lines of output plus an `mku why <name>` pointer.
 * `mku build --json` emits structured JSON Lines with a `summary` record last.
 * `print(..., debug=True)` writes directly to stderr without polluting stdout or JSON records.
 * A `run()` of a shell with an inline script fails unless it gives `inline_shell_reason`;

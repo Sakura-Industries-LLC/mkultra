@@ -8,7 +8,7 @@ This page documents every `mku` command and option, including behavior, defaults
 ## Overview
 
 ```text
-MKUltra [--color=<auto|always|never>] [--banner] [-v] <command> ...
+mku [--color=<auto|always|never>] [--banner] [-v] <command> ...
 ```
 
 Available commands:
@@ -70,7 +70,7 @@ Global options work with every command.
 You can place them before the command or among the command's own options and arguments, but not after `--`.
 
 ```text
-MKUltra [--color=<auto|always|never>] [--banner] [-v] <command> ...
+mku [--color=<auto|always|never>] [--banner] [-v] <command> ...
 mku --help
 mku --version
 ```

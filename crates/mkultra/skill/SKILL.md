@@ -62,8 +62,8 @@ This is the guide of MKUltra `{{mkultra_version}}`; `mku skill` prints the insta
 * Put a `mkultra.md` in each directory or component that it builds, not one master file.
   MKUltra finds every `mkultra.md` in the current directory and below, and a build started in a directory builds only that tree.
   Paths are relative to the task's directory, but a module's `load()` is relative to the module.
-* Use the standard library where it covers the job: `stdlib/language/rust.star`, `stdlib/language/python.star`,
-  `stdlib/service/github.star` and `stdlib/os/linux.star`.
+* Use the standard library where it covers the job: `stdlib/language/`
+  (Rust, Python, Typst), `stdlib/service/` (GitHub), `stdlib/os/` (Linux) and `stdlib/tool/` (mise, containers, MKUltra).
   It is not built into MKUltra: `load()` it by path or as a remote module pinned with `?ref=`.
 * Put the logic that several tasks share in Starlark functions in a module that they `load()`, such as `build/common.star`.
 
@@ -75,7 +75,8 @@ This is the guide of MKUltra `{{mkultra_version}}`; `mku skill` prints the insta
   Use the project's own tags, and run it after your last edit.
 * `mku run <name>` runs one runnable task and streams its output.
 * A failed build prints a block for each failed task.
-  Each output stream shows at most its last 40 lines, with a `mku why <mkultra.md:line>` pointer to the full output when it was cut.
+  Each output stream shows at most its last 40 lines,
+  with an `mku why <mkultra.md:line>` pointer to the full output when it was cut.
 * `mku why <name>` explains why each command ran or was cached, and shows the whole stored output of each step.
   `mku why -v <name>` adds the values of the environment variables that changed and the `stdin` text.
   `mku why --inline-shell-reasons` lists every inline-shell reason for review.

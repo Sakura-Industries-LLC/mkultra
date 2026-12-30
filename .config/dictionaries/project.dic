@@ -299,14 +299,12 @@ JSET
 jsonl
 jsonschema
 kibibytes
-kizz
 kwargs
 kwonlyargs
 lchown
 ldflags
 lgetxattr
 libc
-libkizz
 libmkultra
 libtest
 linkat

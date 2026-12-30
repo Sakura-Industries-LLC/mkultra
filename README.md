@@ -14,7 +14,7 @@ and lets you carve out only what should be ignored.
 Build tasks live as fenced `starlark` blocks inside `mkultra.md` Markdown files—so your build definitions
 and your project documentation are the same file.
 
-![A mku build, the same build cached, mku why and mku execute](docs/static/demo/mkultra-demo.svg)
+![An mku build, the same build cached, mku why and mku execute](docs/static/demo/mkultra-demo.svg)
 
 ## Quick example
 
@@ -55,7 +55,7 @@ mku list                       # List runnable tasks and build tags with doc sum
 mku build ci                   # Run all tasks tagged `ci` (second run is cached)
 mku build fix ci               # Run tasks matching `fix` or `ci`
 mku build ci --help            # Render `## Tag: ci` docs and matching tasks
-mku run greet -- mkultra          # Run one runnable task with arguments
+mku run greet -- mkultra       # Run one runnable task with arguments
 mku run greet --help           # Render the task's Markdown documentation
 mku why count-words            # Explain why a task ran or was cached
 ```
