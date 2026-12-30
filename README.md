@@ -14,7 +14,7 @@ and lets you carve out only what should be ignored.
 Build tasks live as fenced `starlark` blocks inside `mkultra.md` Markdown files—so your build definitions
 and your project documentation are the same file.
 
-![A mku build, the same build cached, mku why and mku execute](docs/static/demo/kizz-demo.svg)
+![A mku build, the same build cached, mku why and mku execute](docs/static/demo/mkultra-demo.svg)
 
 ## Quick example
 
