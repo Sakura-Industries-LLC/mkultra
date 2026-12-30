@@ -410,13 +410,13 @@ fn clear_status() {
     erase_status(io::stdout().lock(), &STATUS_SHOWN);
 }
 
-/// FIGlet-style `mku` banner lines printed above command output.
+/// FIGlet-style `mkultra` banner lines printed above command output.
 const BANNER_LINES: [&str; 5] = [
-    r" _    _",
-    r"| | _(_)________",
-    r"| |/ / |_  /_  /",
-    r"|   <| |/ / / /",
-    r"|_|\_\_/___/___|",
+    r"           _           _ _",
+    r" _ __ ___ | | __ _   _| | |_ _ __  __ _",
+    r"| '_ ` _ \| |/ /| | | | | __| '__|/ _` |",
+    r"| | | | | |   < | |_| | | |_| |  | (_| |",
+    r"|_| |_| |_|_|\_\ \__,_|_|\__|_|   \__,_|",
 ];
 
 /// ANSI 256-color ramp used to render the banner from blue to purple.
