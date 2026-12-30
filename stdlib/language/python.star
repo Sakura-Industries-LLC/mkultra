@@ -14,7 +14,7 @@ to `expect=[0]` and `stream=True`.
 
 Example:
     ```starlark
-    load("github://Sakura-Industries-LLC/kizz//stdlib/language/python.star?ref=<tag>", "pyproject_version", "uv_run")
+    load("github://Sakura-Industries-LLC/mkultra//stdlib/language/python.star?ref=<tag>", "pyproject_version", "uv_run")
 
     env.inherit("PATH", "HOME")
     uv_run("scripts/generate.py", "--check")

@@ -4,21 +4,21 @@
 
 """Helpers for GitHub network allow-lists and release tags.
 
-Kizz itself has no built-in knowledge of GitHub. This module builds on kizz's
+MKUltra itself has no built-in knowledge of GitHub. This module builds on MKUltra's
 generic primitives (`fetch()`, `fs.read_json()`, and `run()`) to fetch GitHub's
 published IP address ranges from the Meta API, convert them into `network`
 allow-list rules, and manage Git release tags.
 
-Because kizz intercepts plain DNS lookups and answers them from its own cache,
+Because MKUltra intercepts plain DNS lookups and answers them from its own cache,
 hostname rules like `"github.com"` work reliably for most tools even as
 GitHub's IPs rotate. Tools that use DNS over HTTPS exclusively bypass port-53
-interception and can still resolve an IP outside kizz's cache; for those tools,
+interception and can still resolve an IP outside MKUltra's cache; for those tools,
 use `github_meta()` with `github_network()` or `github_rules()` to allow
 GitHub's published CIDR blocks instead.
 
 Example:
     ```starlark
-    load("github://Sakura-Industries-LLC/kizz//stdlib/service/github.star?ref=<tag>", "github_meta", "github_network")
+    load("github://Sakura-Industries-LLC/mkultra//stdlib/service/github.star?ref=<tag>", "github_meta", "github_network")
 
     env.inherit("PATH", "HOME")
     meta = github_meta("target/stdlib/github-meta.json")
@@ -45,7 +45,7 @@ def github_meta(to, url=META_URL, ttl=86400, on_failure="warn", headers=None):
     every command is cached), the default 24-hour TTL avoids hitting GitHub's
     anonymous rate limit on repeated builds.
 
-    Under `kizz build --offline`, the cached copy is reused without contacting
+    Under `mku build --offline`, the cached copy is reused without contacting
     GitHub.
 
     Args:
@@ -104,7 +104,7 @@ def github_cidrs(meta, keys):
 
 
 def github_rules(meta, keys, port=443, protocol="TCP"):
-    """Build kizz `network` allow-list rules from GitHub Meta API CIDR blocks.
+    """Build MKUltra `network` allow-list rules from GitHub Meta API CIDR blocks.
 
     Formats IPv4 blocks as `PROTOCOL:a.b.c.d/n:PORT` and IPv6 blocks as
     `PROTOCOL:[x::/n]:PORT`. Because a step's `network` list is not part of its
@@ -133,7 +133,7 @@ def github_rules(meta, keys, port=443, protocol="TCP"):
 
 
 def github_network(meta, ssh=False, https=False):
-    """Build kizz `network` rules for reaching GitHub over SSH and/or HTTPS.
+    """Build MKUltra `network` rules for reaching GitHub over SSH and/or HTTPS.
 
     Uses GitHub's published CIDR blocks rather than `github.com` so rotating DNS
     addresses do not cause denials for tools that use DNS over HTTPS exclusively.

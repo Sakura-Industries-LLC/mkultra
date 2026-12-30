@@ -1936,149 +1936,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kizz"
-version = "0.1.1"
-dependencies = [
- "bpaf",
- "build-info",
- "build-info-build",
- "console",
- "jsonschema",
- "kizz-core",
- "kizz-dns",
- "kizz-fetch",
- "kizz-fetch-net",
- "kizz-resolve",
- "kizz-store",
- "kizz-threads",
- "kizz-trace",
- "kizz-trace-linux",
- "libc",
- "pulldown-cmark",
- "serde_json",
- "signal-hook",
- "tempfile",
-]
-
-[[package]]
-name = "kizz-core"
-version = "0.0.13"
-dependencies = [
- "allocative",
- "blake3",
- "dashmap",
- "globset",
- "kizz-fetch",
- "kizz-resolve",
- "kizz-store",
- "kizz-threads",
- "kizz-trace",
- "minicbor",
- "pulldown-cmark",
- "rayon",
- "regex",
- "serde",
- "serde_json",
- "sha2",
- "starlark",
- "tempfile",
- "thiserror",
-]
-
-[[package]]
-name = "kizz-dns"
-version = "0.0.1"
-dependencies = [
- "bytes",
- "h2",
- "hickory-proto",
- "hickory-resolver",
- "http",
- "kizz-dns",
- "kizz-resolve",
- "kizz-threads",
- "rcgen",
- "rustls",
- "thiserror",
- "tokio",
- "tokio-rustls",
-]
-
-[[package]]
-name = "kizz-fetch"
-version = "0.0.2"
-dependencies = [
- "kizz-threads",
- "kizz-trace",
- "thiserror",
-]
-
-[[package]]
-name = "kizz-fetch-net"
-version = "0.0.3"
-dependencies = [
- "blake3",
- "hmac",
- "kizz-fetch",
- "kizz-fetch-net",
- "libc",
- "rustls",
- "sha2",
- "tempfile",
- "ureq",
-]
-
-[[package]]
-name = "kizz-resolve"
-version = "0.0.1"
-dependencies = [
- "kizz-threads",
- "thiserror",
-]
-
-[[package]]
-name = "kizz-store"
-version = "0.0.10"
-dependencies = [
- "blake3",
- "kizz-fetch",
- "kizz-threads",
- "libc",
- "minicbor",
- "sha2",
- "surrealkv",
- "tempfile",
- "thiserror",
- "tokio",
-]
-
-[[package]]
-name = "kizz-threads"
-version = "0.0.1"
-dependencies = [
- "libc",
-]
-
-[[package]]
-name = "kizz-trace"
-version = "0.0.5"
-dependencies = [
- "blake3",
- "dashmap",
- "thiserror",
-]
-
-[[package]]
-name = "kizz-trace-linux"
-version = "0.0.6"
-dependencies = [
- "kizz-threads",
- "kizz-trace",
- "libc",
- "tempfile",
-]
-
-[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2335,6 +2192,149 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "mkultra"
+version = "0.2.0"
+dependencies = [
+ "bpaf",
+ "build-info",
+ "build-info-build",
+ "console",
+ "jsonschema",
+ "libc",
+ "mkultra-core",
+ "mkultra-dns",
+ "mkultra-fetch",
+ "mkultra-fetch-net",
+ "mkultra-resolve",
+ "mkultra-store",
+ "mkultra-threads",
+ "mkultra-trace",
+ "mkultra-trace-linux",
+ "pulldown-cmark",
+ "serde_json",
+ "signal-hook",
+ "tempfile",
+]
+
+[[package]]
+name = "mkultra-core"
+version = "0.1.0"
+dependencies = [
+ "allocative",
+ "blake3",
+ "dashmap",
+ "globset",
+ "minicbor",
+ "mkultra-fetch",
+ "mkultra-resolve",
+ "mkultra-store",
+ "mkultra-threads",
+ "mkultra-trace",
+ "pulldown-cmark",
+ "rayon",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "starlark",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "mkultra-dns"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "h2",
+ "hickory-proto",
+ "hickory-resolver",
+ "http",
+ "mkultra-dns",
+ "mkultra-resolve",
+ "mkultra-threads",
+ "rcgen",
+ "rustls",
+ "thiserror",
+ "tokio",
+ "tokio-rustls",
+]
+
+[[package]]
+name = "mkultra-fetch"
+version = "0.1.0"
+dependencies = [
+ "mkultra-threads",
+ "mkultra-trace",
+ "thiserror",
+]
+
+[[package]]
+name = "mkultra-fetch-net"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "hmac",
+ "libc",
+ "mkultra-fetch",
+ "mkultra-fetch-net",
+ "rustls",
+ "sha2",
+ "tempfile",
+ "ureq",
+]
+
+[[package]]
+name = "mkultra-resolve"
+version = "0.1.0"
+dependencies = [
+ "mkultra-threads",
+ "thiserror",
+]
+
+[[package]]
+name = "mkultra-store"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "libc",
+ "minicbor",
+ "mkultra-fetch",
+ "mkultra-threads",
+ "sha2",
+ "surrealkv",
+ "tempfile",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
+name = "mkultra-threads"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "mkultra-trace"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "dashmap",
+ "thiserror",
+]
+
+[[package]]
+name = "mkultra-trace-linux"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "mkultra-threads",
+ "mkultra-trace",
+ "tempfile",
 ]
 
 [[package]]

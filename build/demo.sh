@@ -4,9 +4,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 # Record the terminal demo of the README and the documentation site.
-# Usage: sh build/demo.sh <output directory>, from the checkout's root; `kizz run demo` runs it.
-# Writes <output directory>/kizz-demo.cast with asciinema and kizz-demo.svg from it with svg-term.
-# `sh build/demo.sh --session` is the recorded session itself: it types and runs the kizz commands and shows both reports.
+# Usage: sh build/demo.sh <output directory>, from the checkout's root; `mku run demo` runs it.
+# Writes <output directory>/mkultra-demo.cast with asciinema and mkultra-demo.svg from it with svg-term.
+# `sh build/demo.sh --session` is the recorded session itself: it types and runs the MKUltra commands and shows both reports.
 set -eu
 
 COLS=100
@@ -17,7 +17,7 @@ ROWS=28
 type_and_run() {
     printf '\033[1;32m$\033[0m '
     sleep 0.3
-    rest=$(printf '%s\n' "$1" | sed 's|\$DEMO_WORK|/tmp/kizz-demo|g')
+    rest=$(printf '%s\n' "$1" | sed 's|\$DEMO_WORK|/tmp/mkultra-demo|g')
     while [ -n "$rest" ]; do
         next=${rest#?}
         printf '%s' "${rest%"$next"}"
@@ -31,12 +31,12 @@ type_and_run() {
 }
 
 if [ "${1:-}" = --session ]; then
-    type_and_run "kizz --banner build ci"
-    type_and_run "kizz --no-banner build ci"
-    type_and_run "kizz --no-banner why clippy"
-    type_and_run "kizz --no-banner execute --output=\$DEMO_WORK/report.txt -- sh -c 'wc -l README.md'"
+    type_and_run "mku --banner build ci"
+    type_and_run "mku --no-banner build ci"
+    type_and_run "mku --no-banner why clippy"
+    type_and_run "mku --no-banner execute --output=\$DEMO_WORK/report.txt -- sh -c 'wc -l README.md'"
     type_and_run "cat \$DEMO_WORK/report.txt"
-    type_and_run "kizz --no-banner execute --json --output=\$DEMO_WORK/report.json -- sh -c 'wc -l README.md'"
+    type_and_run "mku --no-banner execute --json --output=\$DEMO_WORK/report.json -- sh -c 'wc -l README.md'"
     type_and_run "cat \$DEMO_WORK/report.json"
     printf '\033[1;32m$\033[0m '
     sleep 1
@@ -51,24 +51,24 @@ for tool in asciinema svg-term; do
     fi
 done
 
-# Record the kizz that runs this script, when kizz runs it, so the session shows the same build of kizz.
-kizz=$(readlink -f "/proc/$PPID/exe" 2>/dev/null || true)
-if [ "${kizz##*/}" = kizz ]; then
-    PATH=${kizz%/*}:$PATH
-elif ! command -v kizz >/dev/null 2>&1; then
-    echo "demo: kizz is not on PATH" >&2
+# Record the MKUltra that runs this script, when MKUltra runs it, so the session shows the same build of MKUltra.
+mku=$(readlink -f "/proc/$PPID/exe" 2>/dev/null || true)
+if [ "${mku##*/}" = mku ]; then
+    PATH=${mku%/*}:$PATH
+elif ! command -v mku >/dev/null 2>&1; then
+    echo "demo: mku is not on PATH" >&2
     exit 1
 fi
 
 checkout=$(pwd -P)
-work=$(mktemp -d "${TMPDIR:-/tmp}/kizz-demo.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/mkultra-demo.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/cache"
 
-# A fresh kizz cache makes the first build run everything; Cargo keeps its warm target directory and home.
-KIZZ_CACHE_DIR=$work/cache TERM=xterm-256color PATH=$PATH DEMO_WORK=$work \
+# A fresh MKUltra cache makes the first build run everything; Cargo keeps its warm target directory and home.
+MKULTRA_CACHE_DIR=$work/cache TERM=xterm-256color PATH=$PATH DEMO_WORK=$work \
     asciinema rec --quiet --overwrite --cols "$COLS" --rows "$ROWS" --idle-time-limit 0.3 \
-    --title kizz --command "sh build/demo.sh --session" "$work/raw.cast"
+    --title MKUltra --command "sh build/demo.sh --session" "$work/raw.cast"
 if [ -e "$work/failed" ]; then
     echo "demo: a recorded command failed; see the recording in $work/raw.cast" >&2
     trap - EXIT
@@ -96,9 +96,9 @@ replace() {
     fi
 }
 cp "$work/capped.cast" "$work/short.cast"
-replace "$checkout" "~/kizz"
-replace "$work" "/tmp/kizz-demo"
-replace "$(realpath -m "$work")" "/tmp/kizz-demo"
+replace "$checkout" "~/mkultra"
+replace "$work" "/tmp/mkultra-demo"
+replace "$(realpath -m "$work")" "/tmp/mkultra-demo"
 replace "${HOME:-}" "~"
 # Check the text of the whole recording, since one path can span several events.
 python3 -I -c '
@@ -112,5 +112,5 @@ sys.exit(1 if left else 0)
 ' "$work/short.cast" "$checkout" "$work" "$(realpath -m "$work")" "${HOME:-}"
 
 mkdir -p "$output"
-cp "$work/short.cast" "$output/kizz-demo.cast"
-svg-term --in "$output/kizz-demo.cast" --out "$output/kizz-demo.svg" --width "$COLS" --height "$ROWS" --window
+cp "$work/short.cast" "$output/mkultra-demo.cast"
+svg-term --in "$output/mkultra-demo.cast" --out "$output/mkultra-demo.svg" --width "$COLS" --height "$ROWS" --window

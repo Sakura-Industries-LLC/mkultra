@@ -3,12 +3,12 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-"""Generate the Zola page of the agent skill from `crates/kizz/skill/SKILL.md`.
+"""Generate the Zola page of the agent skill from `crates/mkultra/skill/SKILL.md`.
 
 Writes `docs/content/skill/_index.md`: Zola front matter, a short fixed
 introduction, and then the skill's body verbatim (everything after its
 frontmatter), with the version placeholder replaced by the version of
-`crates/kizz/Cargo.toml`. This is the text that `kizz skill` prints, without
+`crates/mkultra/Cargo.toml`. This is the text that `mku skill` prints, without
 its frontmatter.
 """
 
@@ -20,11 +20,11 @@ import sys
 import tomllib
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SKILL_PATH = REPO_ROOT / "crates" / "kizz" / "skill" / "SKILL.md"
-CARGO_TOML = REPO_ROOT / "crates" / "kizz" / "Cargo.toml"
+SKILL_PATH = REPO_ROOT / "crates" / "mkultra" / "skill" / "SKILL.md"
+CARGO_TOML = REPO_ROOT / "crates" / "mkultra" / "Cargo.toml"
 OUT_DIR = REPO_ROOT / "docs" / "content" / "skill"
 
-VERSION_PLACEHOLDER = "{{kizz_version}}"
+VERSION_PLACEHOLDER = "{{mkultra_version}}"
 FRONTMATTER_DELIMITER = "---\n"
 
 HEADER = """+++
@@ -32,12 +32,12 @@ title = "Agent skill"
 weight = 6
 +++
 
-<!-- Generated from crates/kizz/skill/SKILL.md by build/gen_skill_docs.py. Do not edit by hand. -->
+<!-- Generated from crates/mkultra/skill/SKILL.md by build/gen_skill_docs.py. Do not edit by hand. -->
 
-This page shows the agent skill of kizz {version}: a short guide to `kizz.md` and kizz for AI coding agents.
-`kizz skill` prints the skill of the installed kizz, with its frontmatter, to standard output.
-`kizz skill --install <dir>` writes a small stub skill to `<dir>/kizz/SKILL.md`
-that tells an agent to run `kizz skill` and follow its output.
+This page shows the agent skill of MKUltra {version}: a short guide to `mkultra.md` and MKUltra for AI coding agents.
+`mku skill` prints the skill of the installed MKUltra, with its frontmatter, to standard output.
+`mku skill --install <dir>` writes a small stub skill to `<dir>/mkultra/SKILL.md`
+that tells an agent to run `mku skill` and follow its output.
 """
 
 
@@ -48,7 +48,7 @@ def fail(message: str) -> None:
 
 
 def read_version() -> str:
-    """Return the `version` of the `[package]` table of `crates/kizz/Cargo.toml`."""
+    """Return the `version` of the `[package]` table of `crates/mkultra/Cargo.toml`."""
     with CARGO_TOML.open("rb") as file:
         manifest = tomllib.load(file)
     version = manifest.get("package", {}).get("version")
@@ -68,7 +68,7 @@ def skill_body(source: str) -> str:
 
 
 def render_page(source: str, version: str) -> str:
-    """Render the page from the skill's source and the version of kizz."""
+    """Render the page from the skill's source and the version of MKUltra."""
     body = skill_body(source)
     if VERSION_PLACEHOLDER not in body:
         fail(f"{SKILL_PATH}: the body has no version placeholder {VERSION_PLACEHOLDER}")

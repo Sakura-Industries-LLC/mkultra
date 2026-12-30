@@ -1,0 +1,42 @@
+[package]
+name = "mkultra-dns"
+version = "0.1.0"
+description = "The MKUltra name lookup through DNS: the system resolver and extra servers over UDP, TCP, TLS and HTTPS, with hickory-resolver."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Opens `DnsLookup::system_with` and `DnsLookup::server_with`, through which the
+# crate's own tests give a `resolv.conf` text and a port, trusted certificates and
+# the timeout, and `DnsEndpoints::with_timeouts` and
+# `DnsEndpoints::with_write_timeout`, through which they shorten the forward, idle
+# and write timeouts of the DNS endpoint. The `mku` binary never enables it.
+testing = []
+
+[dependencies]
+# The wire format of the interception endpoint: messages only, no server.
+hickory-proto = { version = "0.26.4", default-features = false, features = ["std"] }
+# No default features: the system configuration and tokio, and TLS and HTTPS
+# through rustls with aws-lc-rs only, so neither ring nor webpki-roots is built.
+hickory-resolver = { version = "0.26.4", default-features = false, features = ["https-aws-lc-rs", "system-config", "tls-aws-lc-rs", "tokio"] }
+mkultra-resolve = { path = "../mkultra-resolve", version = "0.1.0" }
+mkultra-threads = { path = "../mkultra-threads", version = "0.1.0" }
+rustls = { version = "0.23.48", default-features = false, features = ["aws-lc-rs", "prefer-post-quantum", "std", "tls12"] }
+tokio = { version = "1.54.1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+thiserror = "2.0.21"
+
+[dev-dependencies]
+mkultra-dns = { path = ".", features = ["testing"] }
+# The crate's tests start DNS servers on loopback, with a test certificate for the
+# TLS and HTTPS ones.
+bytes = "1.12.1"
+h2 = "0.4.21"
+http = "1.5.0"
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs"] }

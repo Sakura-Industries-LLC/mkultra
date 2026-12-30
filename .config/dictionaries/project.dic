@@ -307,6 +307,7 @@ ldflags
 lgetxattr
 libc
 libkizz
+libmkultra
 libtest
 linkat
 listxattr
@@ -334,6 +335,8 @@ mknod
 mknodat
 mksh
 mktree
+mku
+mkultra
 MLKEM
 mmap
 MMSG

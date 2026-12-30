@@ -3,25 +3,24 @@ title = "Recommended usage"
 weight = 5
 +++
 
-Practical patterns for structuring `kizz.md` files, carving out tool caches, troubleshooting re-runs,
-and running kizz in CI or with AI agents.
+Practical patterns for structuring `mkultra.md` files, carving out tool caches, troubleshooting re-runs,
+and running MKUltra in CI or with AI agents.
 
 ## Use a small set of documented build tags
 
 Give your project a handful of predictable tags and document each with `## Tag: <name>` so both teammates
-and AI agents can run `kizz build <tag> --help`:
+and AI agents can run `mku build <tag> --help`:
 
 * `fix` — automated formatters and safe autofixes.
 * `ci` — everything continuous integration verifies.
 * `test` — test suites.
 * `docs` — documentation builds.
 
-Combine tags with spaces: `kizz build fix ci` runs shared tasks in fix mode
-(via `"fix" in task.selected`) and runs the rest of `ci`.
+Combine tags with spaces: `mku build fix ci` runs shared tasks in fix mode (via `"fix" in task.selected`) and runs the rest of `ci`.
 
 ## Carve out tool caches with `ignore=[]`
 
-Because kizz is a **positive-space** build tool,
+Because MKUltra is a **positive-space** build tool,
 it traces everything a compiler or package manager touches—including internal incremental caches that tools rewrite on every run.
 Put shared ignore lists in a `build/common.star` module:
 
@@ -60,14 +59,14 @@ env.load_file(".env", defaults={"RUST_LOG": "info"}, required=False)
 
 ## Allow the network only where it is needed
 
-Kizz denies IPv4 and IPv6 network access to every traced command by default, and a denied call fails the build.
+MKUltra denies IPv4 and IPv6 network access to every traced command by default, and a denied call fails the build.
 Pass `network` only to commands that actually need network access,
 and prefer a tight [allow-list](@/reference/starlark.md#allow-lists) over `network=True`.
 
 <!-- rumdl-disable-next-line MD057 -->
-![Diagram showing kizz intercepting port-53 DNS calls to a per-command loopback endpoint, soft-refusing port 853 and Unix sockets that sockets does not allow, and enforcing the live allow-list on all other IPv4 and IPv6 traffic](../../diagrams/dns-interception.png)
+![Diagram showing MKUltra intercepting port-53 DNS calls to a per-command loopback endpoint, soft-refusing port 853 and Unix sockets that sockets does not allow, and enforcing the live allow-list on all other IPv4 and IPv6 traffic](../../diagrams/dns-interception.png)
 
-Keep reusable lists in shared modules, as kizz's own build does:
+Keep reusable lists in shared modules, as MKUltra's own build does:
 [`stdlib/language/rust.star`](@/stdlib/language-rust.md) defines `CRATES_IO`,
 and `build/common.star` defines hostname rules for GitHub:
 
@@ -84,7 +83,7 @@ def github(ssh=False, https=False):
 ```
 
 ```starlark
-# a task in kizz.md
+# a task in mkultra.md
 load("build/common.star", "github")
 load("stdlib/language/rust.star", "CRATES_IO", "crate_version")
 load("stdlib/os/linux.star", "ssh_agent_sockets")
@@ -92,14 +91,13 @@ load("stdlib/service/github.star", "github_release")
 
 env.inherit("PATH", "HOME", "SSH_AUTH_SOCK")
 run("cargo", "fetch", "--locked", network=CRATES_IO, expect=[0])
-github_release(crate_version("kizz"), network=github(ssh=True), sockets=ssh_agent_sockets())
+github_release(crate_version("mkultra"), network=github(ssh=True), sockets=ssh_agent_sockets())
 ```
 
 * Use hostnames (such as `index.crates.io` or `github.com`):
-  kizz resolves them before starting the command and intercepts the command's own plain-DNS lookups so rotating CDN
+  MKUltra resolves them before starting the command and intercepts the command's own plain-DNS lookups so rotating CDN
   or GitHub IPs stay aligned with the allow-list.
-* For tools that use DNS over HTTPS exclusively
-  (bypassing port-53 interception),
+* For tools that use DNS over HTTPS exclusively (bypassing port-53 interception),
   allow the service's published CIDR blocks instead—[`stdlib/service/github.star`](@/stdlib/service-github.md) fetches GitHub's
   ranges automatically, and services with static ranges can be listed directly.
 * Commands behind an HTTP or SOCKS proxy connect to the proxy itself, so include a rule for it (such as `TCP:proxy.example:3128`).
@@ -112,7 +110,7 @@ Always pass `expect=[0]` (or explicitly inspect `result.rc`).
 In CI, pass `--fail-unchecked` so any command that silently exited non-zero fails the build:
 
 ```sh
-kizz build --fail-unchecked --no-save-preload ci
+mku build --fail-unchecked --no-save-preload ci
 ```
 
 ## Prefer steps to inline shell scripts
@@ -121,7 +119,7 @@ Run each tool as its own `run()` step, and chain the steps through files under `
 instead of a pipe or a script in `sh -c "..."`:
 
 * Each step is cached on its own, and its outputs are restored on a hit, so a change reruns only the steps it affects.
-* [`kizz why`](@/reference/command-line.md#kizz-why) explains each step: the command that changed, not one long script.
+* [`mku why`](@/reference/command-line.md#mku-why) explains each step: the command that changed, not one long script.
 * [`fetch()`](@/reference/starlark.md#fetch) downloads with a checked copy kept in the cache, instead of `curl | sh`.
 * [`network`](@/reference/starlark.md#network) and [`sockets`](@/reference/starlark.md#sockets) lists belong to one step,
   so only the command that needs a host or a socket gets it.
@@ -166,42 +164,42 @@ run(
 )
 ```
 
-`kizz why --inline-shell-reasons` lists every reason given, for review
+`mku why --inline-shell-reasons` lists every reason given, for review
 ([the listing](@/reference/command-line.md#inline-shell-reasons)).
 
 ## Troubleshooting: why did my task re-run?
 
 When a cached task runs unexpectedly, follow this short loop:
 
-1. Run `kizz why <name>` to see the exact paths and access kinds that changed.
+1. Run `mku why <name>` to see the exact paths and access kinds that changed.
 2. Check the access kind:
     * `read` / `exec`: real content changed.
       If it's a tool's own cache or lockfile that changes every run, add it to `ignore=[...]`.
     * `probe`: the tool only ran `stat()` on a path (for example, a container marker or temp directory) and its mtime/inode changed.
       Ignore it if the tool does not depend on that metadata.
     * `missing`: a path the command previously looked for appeared.
-    * `env changed` / `args changed`: run `kizz why -v <name>` to see the exact values.
-3. For unfamiliar tools, run `kizz execute --compact --output=deps.txt -- <command>` first to inspect everything the tool touches
+    * `env changed` / `args changed`: run `mku why -v <name>` to see the exact values.
+3. For unfamiliar tools, run `mku execute --compact --output=deps.txt -- <command>` first to inspect everything the tool touches
    before writing a task.
 
 ## Working with AI agents
 
-Kizz is designed to give agents fast, complete feedback without flooding their context window:
+MKUltra is designed to give agents fast, complete feedback without flooding their context window:
 
-* `kizz list`, `kizz run <name> --help`, and `kizz build <tag> --help` expose exact task and tag documentation without guessing.
-* Successful builds print only a few lines; failures print the last 40 lines of output plus a `kizz why <name>` pointer.
-* `kizz build --json` emits structured JSON Lines with a `summary` record last.
+* `mku list`, `mku run <name> --help`, and `mku build <tag> --help` expose exact task and tag documentation without guessing.
+* Successful builds print only a few lines; failures print the last 40 lines of output plus a `mku why <name>` pointer.
+* `mku build --json` emits structured JSON Lines with a `summary` record last.
 * `print(..., debug=True)` writes directly to stderr without polluting stdout or JSON records.
 * A `run()` of a shell with an inline script fails unless it gives `inline_shell_reason`;
   [prefer steps to inline shell scripts](#prefer-steps-to-inline-shell-scripts).
-* [`kizz skill`](@/reference/command-line.md#kizz-skill) prints a guide for agents, the [agent skill](@/skill/_index.md),
-  and `kizz skill --install <dir>` installs a stub of it into the agent's skills directory, such as `.agents/skills`.
+* [`mku skill`](@/reference/command-line.md#mku-skill) prints a guide for agents, the [agent skill](@/skill/_index.md),
+  and `mku skill --install <dir>` installs a stub of it into the agent's skills directory, such as `.agents/skills`.
 
-## How kizz compares to other tools
+## How MKUltra compares to other tools
 
 | Tool | Dependency model | Task format | Best fit |
 | --- | --- | --- | --- |
-| **kizz** | **Positive space** (traced via `ptrace`/seccomp; carve out `ignore=[]`) | Starlark in `kizz.md` | Fast, zero-maintenance local & CI Linux builds |
+| **MKUltra** | **Positive space** (traced via `ptrace`/seccomp; carve out `ignore=[]`) | Starlark in `mkultra.md` | Fast, zero-maintenance local & CI Linux builds |
 | **Make** | Negative space (manual file prerequisites + mtime) | `Makefile` | Ubiquitous simple rules, no tracing |
 | **Just** | None (command runner, no caching) | `Justfile` | Project task shortcuts without incremental builds |
 | **Bazel / Buck2** | Negative space (hermetic, explicit `BUILD` graphs) | Starlark `BUILD` files | Large polyglot monorepos needing remote execution |
@@ -209,23 +207,23 @@ Kizz is designed to give agents fast, complete feedback without flooding their c
 ## Other good habits
 
 * **Use `cache=never` + `runnable` (no `tags=`)** for side-effecting tasks like deployments or releases
-  so `kizz build` never triggers them by accident.
+  so `mku build` never triggers them by accident.
 * **Use `untraced=True`** for test suites that themselves use `ptrace` (Linux allows only one ptrace tracer per process).
 * **Use `timestamps=True`** for archive tools (`tar`, `zip`) that embed file mtimes in their output.
 * **Pin remote fetches** with a full commit SHA (`ref=<sha>`) or `sha256="..."`, keep mirrors in `.gitignore`,
   and put `vendor=True` fetches in a `runnable` task without `tags=`.
-* **Commit `.kizz.json`** for the directory where CI runs, and pass `--no-save-preload` in CI so builds never dirty the checkout.
+* **Commit `.mkultra.json`** for the directory where CI runs, and pass `--no-save-preload` in CI so builds never dirty the checkout.
 * **Parallel CI jobs on one host** can share one cache:
   each build works on its own clone of it and holds the cache lock only for moments, so the jobs do not wait for each other
   ([the clone and the merge](@/reference/command-line.md#the-clone-and-the-merge)).
   Give each job its own worktree, though: two builds in one worktree at the same time overwrite each other's files.
 * **Prefer several small tasks to one large one**:
-  kizz [learns the order](@/guide/kizz-md.md#execution-order-passes-and-failure-handling) between tasks from what each reads of what
-  another wrote, and [parallel builds](@/guide/planned.md#kizz-build-parallel), which are planned, will run independent tasks at
-  once, while the `run()` calls of one task always run in order.
+  MKUltra [learns the order](@/guide/mkultra-md.md#execution-order-passes-and-failure-handling) between tasks from what each reads
+  of what another wrote, and [parallel builds](@/guide/planned.md#mku-build-parallel), which are planned, will run independent tasks
+  at once, while the `run()` calls of one task always run in order.
   Split a target into several tasks unless its steps must stay in sequence.
-* **Put each `kizz.md` close to what it builds**, one for each directory or component, instead of one master file:
-  kizz [discovers](@/guide/kizz-md.md#discovery) every `kizz.md` in the current directory and below,
+* **Put each `mkultra.md` close to what it builds**, one for each directory or component, instead of one master file:
+  MKUltra [discovers](@/guide/mkultra-md.md#discovery) every `mkultra.md` in the current directory and below,
   and a build started in a directory builds only that tree.
 * **Use the [standard library](@/stdlib/_index.md)** where it covers the job, not only for its ignore and network lists:
   `load()` its modules by path or as a [remote module](@/reference/starlark.md#remote-modules) pinned with `?ref=`.

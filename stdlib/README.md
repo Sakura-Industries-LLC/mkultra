@@ -1,9 +1,8 @@
-# The kizz standard library
+# The MKUltra standard library
 
-`stdlib/` contains reusable Starlark modules for kizz task programs.
-Each module is built purely on kizz's generic primitives
-(`fetch()`, `fs`, `json`, and `run()`),
-keeping kizz itself free of built-in knowledge of specific services, languages, or build tools.
+`stdlib/` contains reusable Starlark modules for MKUltra task programs.
+Each module is built purely on MKUltra's generic primitives (`fetch()`, `fs`, `json`, and `run()`),
+keeping MKUltra itself free of built-in knowledge of specific services, languages, or build tools.
 
 * `service/` — helpers for external services (for example, `service/github.star`).
 * `language/` — helpers for languages and toolchains (for example, `language/rust.star` and `language/python.star`).
@@ -11,7 +10,7 @@ keeping kizz itself free of built-in knowledge of specific services, languages, 
 
 ## Loading a module
 
-Kizz does not embed `stdlib/` in its binary.
+MKUltra does not embed `stdlib/` in its binary.
 Load modules the same way as any other Starlark file:
 
 * **Locally**, by path relative to the file containing `load()`,
@@ -19,8 +18,8 @@ Load modules the same way as any other Starlark file:
 * **Remotely**, by pinned URL from this repository (replace `<tag>` or `<commit>` with a release tag or full commit SHA):
 
 ```starlark
-load("github://Sakura-Industries-LLC/kizz//stdlib/language/rust.star?ref=<tag>", "crate_version")
-load("github://Sakura-Industries-LLC/kizz//stdlib/service/github.star?ref=<commit>", "github_release")
+load("github://Sakura-Industries-LLC/mkultra//stdlib/language/rust.star?ref=<tag>", "crate_version")
+load("github://Sakura-Industries-LLC/mkultra//stdlib/service/github.star?ref=<commit>", "github_release")
 ```
 
 Tagged URLs are re-checked when their remote-module `ttl` expires; full commit SHAs are immutable and cached once.
@@ -43,14 +42,14 @@ The documentation site builds the **Standard library appendix** directly from th
 * [language/rust.star](language/rust.star) — Cargo ignore patterns (`cargo_ignores`), crates.io host list (`CRATES_IO`),
   and Cargo wrappers (`cargo`, `cargo_metadata`, `crate_version`, `cargo_fmt`, `cargo_clippy`, `cargo_test`, `cargo_build`,
   `cargo_doc`, `cargo_rustdoc`, `cargo_deny`).
-* [language/python.star](language/python.star) — Python bytecode ignore patterns (`PYTHON_IGNORES`), isolated script execution
-  (`uv_run`), and `pyproject.toml` version lookup (`pyproject_version`).
-* [os/linux.star](os/linux.star) — Unix socket patterns
-  for the `sockets` option of `run()`: the system's name resolvers (`resolver_sockets`) and the SSH agent (`ssh_agent_sockets`).
+* [language/python.star](language/python.star) — Python bytecode ignore patterns (`PYTHON_IGNORES`),
+  isolated script execution (`uv_run`), and `pyproject.toml` version lookup (`pyproject_version`).
+* [os/linux.star](os/linux.star) — Unix socket patterns for the `sockets` option of `run()`:
+  the system's name resolvers (`resolver_sockets`) and the SSH agent (`ssh_agent_sockets`).
 
-Run `kizz build docs` to generate the full HTML appendix under `docs/public/stdlib/`.
+Run `mku build docs` to generate the full HTML appendix under `docs/public/stdlib/`.
 
 ## License
 
-Unlike the rest of kizz (AGPL-3.0-only), every file under `stdlib/` is licensed under **Apache-2.0**; see [LICENSE](LICENSE).
+Unlike the rest of MKUltra (AGPL-3.0-only), every file under `stdlib/` is licensed under **Apache-2.0**; see [LICENSE](LICENSE).
 Projects can load or vendor these scripts without taking on AGPL obligations.

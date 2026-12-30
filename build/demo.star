@@ -33,7 +33,7 @@ def record_demo():
         "AR",
         "PKG_CONFIG_PATH",
         "TMPDIR",
-        "KIZZ_TEST_SKIP_BLOCKED_SYSCALLS",
+        "MKULTRA_TEST_SKIP_BLOCKED_SYSCALLS",
     )
     run("sh", "build/demo.sh", "docs/static/demo", untraced=True, stream=True, expect=[0])
     fetch(

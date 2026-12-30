@@ -1,24 +1,24 @@
 +++
-title = "The kizz execute report"
+title = "The mku execute report"
 weight = 3
 +++
 
-This page describes the report written by `kizz execute` and `kizz run --output` in every format, along with every JSON field.
+This page describes the report written by `mku execute` and `mku run --output` in every format, along with every JSON field.
 
 ## Overview
 
 Reports default to text (or JSON with `--json`) and to hierarchical mode (or compact mode with `--compact`).
 All four combinations are built from the same observations.
 
-* `kizz execute` writes a report for the single command it runs, as described in [the command line](@/reference/command-line.md).
-* `kizz run --output` writes a report for the task's commands in execution order, plus the task program's own file accesses.
+* `mku execute` writes a report for the single command it runs, as described in [the command line](@/reference/command-line.md).
+* `mku run --output` writes a report for the task's commands in execution order, plus the task program's own file accesses.
   Each executed command is the root of its own process tree; cached commands are listed as cached without processes or observations.
 
 A report aggregates everything the tracer observed: each path appears once within its scope,
 with all of its access kinds and outcomes.
 Every observation is included, including `/proc` and `/sys`; build `ignore` patterns and other build rules do not apply.
-If the output file already exists, kizz truncates and overwrites it in place so its file identity stays the same.
-If it does not exist, kizz creates a hidden temporary file in the same directory and renames it into place.
+If the output file already exists, MKUltra truncates and overwrites it in place so its file identity stays the same.
+If it does not exist, MKUltra creates a hidden temporary file in the same directory and renames it into place.
 See [Observing a command](@/guide/execute.md) for a guide to reading reports.
 
 Both text and JSON formats follow these ordering rules:
@@ -60,21 +60,21 @@ A command's own outcome describes how it finished, or why it did not run:
 * `not_found`, when the program could not be found, with the error;
 * `not_executable`, when the program was found but cannot be executed, with the error;
 * `start_failed`, when the program was found but failed to start for another reason, with the error;
-* `failed`, when kizz or its tracer failed, with the error (this also marks the trace incomplete with a `tracer_failed` reason).
+* `failed`, when MKUltra or its tracer failed, with the error (this also marks the trace incomplete with a `tracer_failed` reason).
 
-When kizz does not start a process for a command, its single placeholder process has no process ID or exit status,
-and its program entry records the name kizz looked up along with every path the lookup checked.
+When MKUltra does not start a process for a command, its single placeholder process has no process ID or exit status,
+and its program entry records the name MKUltra looked up along with every path the lookup checked.
 
 ## Completeness
 
 Each executed command reports whether its trace was complete and lists every reason if it was not.
 Each reason has one of these kinds (JSON name first, text label second):
 
-* `non_native_system_call`, `non-native system call`: a process made a system call through a non-native ABI
-  (32-bit `int 0x80` or x32).
+* `non_native_system_call`, `non-native system call`:
+  a process made a system call through a non-native ABI (32-bit `int 0x80` or x32).
 * `untraceable_system_call`, `untraceable system call`:
-  a process made a call that can change how paths resolve or use a path in a way the tracer does not record
-  (such as `unshare` with `CLONE_NEWNS`).
+  a process made a call that can change how paths resolve
+  or use a path in a way the tracer does not record (such as `unshare` with `CLONE_NEWNS`).
   The call is counted as soon as it is made, whether or not it succeeds.
 * `unknown_system_call`, `unknown system call`: a process made a system call whose number the tracer does not recognize.
   This marks the report incomplete even if a build allows caching such results with `--cache-unknown-syscalls`.
@@ -87,50 +87,50 @@ A report never claims to be complete when the tracer reported otherwise.
 
 ## Denials
 
-Under `kizz run`, kizz checks the network calls of every traced command and denies any call the step does not allow:
+Under `mku run`, MKUltra checks the network calls of every traced command and denies any call the step does not allow:
 it skips the call, kills the command, and stops the run.
 The report is still written, and the offending command records the denial:
 
 * the system call, such as `connect`;
-* the socket protocol, whenever kizz could inspect it
-  (omitted for non-native calls, when kizz could not read the call's registers, or when it could not inspect the socket);
-* the destination address and port, when kizz could read them;
+* the socket protocol, whenever MKUltra could inspect it
+  (omitted for non-native calls, when MKUltra could not read the call's registers, or when it could not inspect the socket);
+* the destination address and port, when MKUltra could read them;
 * the peer address and port the socket actually reached, when they differ from the destination;
 * the program that made the call (when known) and its process ID;
 * in a hierarchical report, the process number in the report;
-* any hostnames the command looked up through kizz that resolved to the destination address;
+* any hostnames the command looked up through MKUltra that resolved to the destination address;
 * the denial reason, plus its detail when available.
 
 Each denial reason has one of these kinds (JSON name first, text label second):
 
 * `not_allowed`, `not allowed`: the destination is disallowed—any destination under `network=False`,
   or any destination not matched by a rule for the socket's protocol and destination port under an allow-list.
-* `non_native_call`, `non-native call`: the call used a non-native interface
-  (`int 0x80` or x32) that kizz does not inspect, with the call as its detail.
-* `unread_destination`, `destination not read`: kizz could not read the destination address,
+* `non_native_call`, `non-native call`: the call used a non-native interface (`int 0x80` or x32) that MKUltra does not inspect,
+  with the call as its detail.
+* `unread_destination`, `destination not read`: MKUltra could not read the destination address,
   with what could not be read as its detail.
 * `unspecified_family`, `unspecified address family`: a send used the unspecified address family,
-  which kizz cannot distinguish from IPv4 or IPv6.
-* `uninspectable_socket`, `socket not inspected`: kizz could not inspect the socket to determine its protocol,
+  which MKUltra cannot distinguish from IPv4 or IPv6.
+* `uninspectable_socket`, `socket not inspected`: MKUltra could not inspect the socket to determine its protocol,
   or could not shut down writes on a UDP `connect` socket allowed only as glibc's address probe, with what failed as its detail.
 * `peer_mismatch`, `peer not the allowed destination`: after an allowed `connect` returned,
-  the socket's peer did not match the destination kizz allowed
+  the socket's peer did not match the destination MKUltra allowed
   (for example, another thread overwrote the address after the check); the denial records both the destination and the peer.
 * `redirect_changed`, `redirected destination changed during the call`:
-  kizz rewrote a port-53 call's destination to the command's own DNS endpoint,
+  MKUltra rewrote a port-53 call's destination to the command's own DNS endpoint,
   but when the call returned the destination in memory had changed (for example, another thread modified it during the call).
 
-Denials are live data from the run: kizz does not store or replay them, so cached commands never have one.
-`kizz execute` does not enforce network policy, so its reports never include denials.
+Denials are live data from the run: MKUltra does not store or replay them, so cached commands never have one.
+`mku execute` does not enforce network policy, so its reports never include denials.
 
 ## Names looked up
 
-Kizz intercepts and answers DNS lookups for each traced command.
+MKUltra intercepts and answers DNS lookups for each traced command.
 The report lists every hostname a command queried, deduplicated and sorted by name:
 
 * the hostname as queried;
 * how many queries asked for it;
-* the IP addresses returned for it, whether answered by kizz's own resolvers or forwarded;
+* the IP addresses returned for it, whether answered by MKUltra's own resolvers or forwarded;
 * whether the lookup was answered or refused, and why.
 
 A refused lookup has one of these reasons (JSON name first, text label second):
@@ -147,42 +147,43 @@ Lookups are live data from the run: cached commands do not have them, and they n
 
 ## Soft refusals
 
-Some calls from a traced command are soft-refused: kizz skips the call with `ECONNREFUSED` without denying or killing the command,
+Some calls from a traced command are soft-refused:
+MKUltra skips the call with `ECONNREFUSED` without denying or killing the command,
 allowing resolvers to fall back to plain DNS or their next server.
 The report lists each soft-refused call once with its target and kind (JSON name first, text label second):
 
-* `resolver_socket`, `resolver socket`: under `kizz execute` only, a `connect` to a local resolver Unix socket
-  (`systemd-resolved` or `nscd`) that would otherwise bypass kizz's DNS interception.
-  `kizz execute` always refuses these sockets regardless of environment variables; builds refuse them as `unix_socket` instead,
+* `resolver_socket`, `resolver socket`: under `mku execute` only,
+  a `connect` to a local resolver Unix socket (`systemd-resolved` or `nscd`) that would otherwise bypass MKUltra's DNS interception.
+  `mku execute` always refuses these sockets regardless of environment variables; builds refuse them as `unix_socket` instead,
   like any Unix socket not allowed by `sockets`.
-* `unix_socket`, `Unix socket not allowed`: a `connect`, or a send with an address, to a Unix socket
-  (by path or abstract name)
-  that the step's [`sockets`](@/reference/starlark.md#sockets) does not allow and that the command's own process tree did not bind.
-  Under a pattern list, kizz matches against the resolved path after expanding `..` components and symbolic links.
-  The report shows that path as `resolved` when it differs from the requested path; paths that cannot be resolved
-  (such as missing ones) are also refused.
-  `kizz execute` allows all Unix sockets except resolver services, so it never reports this kind.
+* `unix_socket`, `Unix socket not allowed`: a `connect`, or a send with an address,
+  to a Unix socket (by path or abstract name) that the step's [`sockets`](@/reference/starlark.md#sockets) does not allow and
+  that the command's own process tree did not bind.
+  Under a pattern list, MKUltra matches against the resolved path after expanding `..` components and symbolic links.
+  The report shows that path as `resolved` when it differs from the requested path;
+  paths that cannot be resolved (such as missing ones) are also refused.
+  `mku execute` allows all Unix sockets except resolver services, so it never reports this kind.
 * `encrypted_dns`, `encrypted DNS`: a call to port 853 (DNS over TLS or QUIC), prompting fallback to plain DNS.
-* `no_endpoint`, `no DNS endpoint`: a port-53 call when kizz did not have a loopback DNS endpoint available.
+* `no_endpoint`, `no DNS endpoint`: a port-53 call when MKUltra did not have a loopback DNS endpoint available.
 * `memory_not_written`, `memory not written`:
   a port-53 call whose destination address could not be safely rewritten in the tracee's memory.
 
 Soft refusals are live data from the run, so cached commands do not have them.
-Kizz persists only the sockets from `unix_socket` refusals in the step's cache record
-so [`kizz why`](@/reference/command-line.md#kizz-why) can list them; other soft-refusal kinds are never persisted.
+MKUltra persists only the sockets from `unix_socket` refusals in the step's cache record
+so [`mku why`](@/reference/command-line.md#mku-why) can list them; other soft-refusal kinds are never persisted.
 
 ## Text
 
 Text output is designed for human reading.
-It starts with a header, followed by a block for each command, then the task program (if any), and finally the task's fetches
-(if any), separated by blank lines.
+It starts with a header, followed by a block for each command, then the task program (if any),
+and finally the task's fetches (if any), separated by blank lines.
 Nested lines are indented by two spaces per level.
 
 The header has four lines: the format, version, and mode; whether the trace is complete; the totals;
 and the path count for each access kind:
 
 ```text
-kizz observation report, version 1, hierarchical
+MKUltra observation report, version 1, hierarchical
 trace: complete
 totals: commands 1, cached 0, processes 1, programs 1, paths 6, connections 0
 paths by access: read 3, probe 2, list 0, write 0, exec 2, xattr 0
@@ -194,26 +195,25 @@ Each command block starts with `command`, its 1-based index, and its arguments, 
 * `directory:` and the working directory;
 * `outcome:` and how the command ended (`exited with` and the code, `signaled with` and the signal, or `not found:`,
   `not executable:`, `start failed:`, or `failed:` followed by the error);
-* `denied` and the denied call on one line when kizz denied a network call, including the process number in hierarchical reports
+* `denied` and the denied call on one line when MKUltra denied a network call, including the process number in hierarchical reports
   (for example, `denied, process 2: connect to TCP 127.0.0.1:9 by /usr/bin/curl (process 4301): not allowed`).
   The protocol, peer address, and program appear only when known;
   hostnames that resolved to the destination follow its address in parentheses
   (for example, `connect to TCP 140.82.112.3:22 (github.com)`); and any reason detail follows the reason in parentheses;
 * `trace:` followed by `complete`, `incomplete`, or `cached, not traced`, with each incompleteness reason on its own indented line
   (showing its kind, its process number in hierarchical reports, and its detail);
-* under `kizz run`, when a command ran because inputs changed, `1 input changed:` or `N inputs changed:`,
-  followed by one line per changed input in the same format as `kizz why`:
+* under `mku run`, when a command ran because inputs changed, `1 input changed:` or `N inputs changed:`,
+  followed by one line per changed input in the same format as `mku why`:
   its access kinds joined with `+` and padded to the widest entry, two spaces, the path in backticks, `:`,
   the change description and `; last written by` with the writer, plus the explanatory line beneath any self-inflicted input;
-* for a command that queried DNS, `names looked up:` followed by one line per hostname
-  (matching `kizz why`):
-  the hostname, `:`, and either its IP addresses, `no address`, or `refused,` with the reason
+* for a command that queried DNS, `names looked up:` followed by one line per hostname (matching `mku why`): the hostname, `:`,
+  and either its IP addresses, `no address`, or `refused,` with the reason
   (`unlisted`, `network=False`, or `not an allowed DNS server`),
   plus `(N lookups)` when queried more than once (for example, `other.example: refused, unlisted (2 lookups)`).
   If more than 1024 distinct hostnames were queried, a final summary line reports the overflow count;
 * for a command with soft-refused calls, `refused softly:` followed by one line per call showing its target and kind
   (for example, `ip TCP 192.0.2.1:853: encrypted DNS`).
-  When kizz resolved a Unix socket path to a different path, the resolved path appears in parentheses
+  When MKUltra resolved a Unix socket path to a different path, the resolved path appears in parentheses
   (for example, `unix /tmp/a/link.sock (resolved to /run/docker.sock): Unix socket not allowed`).
 
 Arguments are space-separated and quoted using POSIX shell rules:
@@ -225,12 +225,11 @@ with embedded single quotes written as `'\''`.
 Hierarchical mode (the default) lists each command's processes beneath its command block,
 nested under their parent process in start order:
 
-* `process` and its number, then `pid` and its process ID
-  (or `no pid` if unknown),
+* `process` and its number, then `pid` and its process ID (or `no pid` if unknown),
   `child of process` and its parent's number when it has a parent, and how it ended
   (`exited with` and the code, `signaled with` and the signal, or `end not seen`).
-  A process with neither a process ID nor an exit status—such as the placeholder for a command kizz never started—reads `process`,
-  its number, and `not started`.
+  A process with neither a process ID nor an exit status—such as the placeholder
+  for a command MKUltra never started—reads `process`, its number, and `not started`.
 * Under each process, its programs: `program`, its path, `inherited` when the process inherited the program from its parent,
   and its arguments.
 * Under each program, its paths grouped by access kind
@@ -241,20 +240,20 @@ nested under their parent process in start order:
   (such as `unix /tmp/link.sock (resolved to /run/s.sock)`); or `abstract` and the socket name.
   IP connections whose address came from a DNS lookup during the command include the matching hostnames in parentheses
   (such as `ip TCP 140.82.112.3:443 (github.com)`).
-  Kizz learns a connection's protocol only when it inspects the socket to enforce policy,
-  so `kizz execute` and steps with `network=True` omit the protocol.
+  MKUltra learns a connection's protocol only when it inspects the socket to enforce policy,
+  so `mku execute` and steps with `network=True` omit the protocol.
   Protocols are live data only: they are never stored in a step's cache record,
-  and `kizz why` treats two connections that differ only in protocol as the same connection.
+  and `mku why` treats two connections that differ only in protocol as the same connection.
   Empty groups are omitted.
 
-For `kizz run`, the task program follows the commands: `task program:` and the task name, with its paths grouped by access kind.
+For `mku run`, the task program follows the commands: `task program:` and the task name, with its paths grouped by access kind.
 
 ```sh
-PATH=/usr/bin kizz execute --output=report.txt -- wc -w notes.txt
+PATH=/usr/bin mku execute --output=report.txt -- wc -w notes.txt
 ```
 
 ```text
-kizz observation report, version 1, hierarchical
+MKUltra observation report, version 1, hierarchical
 trace: complete
 totals: commands 1, cached 0, processes 1, programs 1, paths 6, connections 0
 paths by access: read 3, probe 2, list 0, write 0, exec 2, xattr 0
@@ -281,11 +280,11 @@ command 1: wc -w notes.txt
 When a command's trace is incomplete, each reason appears under its `trace:` line:
 
 ```sh
-PATH=/usr/bin kizz execute --output=report.txt -- unshare -m true
+PATH=/usr/bin mku execute --output=report.txt -- unshare -m true
 ```
 
 ```text
-kizz observation report, version 1, hierarchical
+MKUltra observation report, version 1, hierarchical
 trace: incomplete
 totals: commands 1, cached 0, processes 1, programs 1, paths 5, connections 0
 paths by access: read 2, probe 2, list 0, write 0, exec 2, xattr 0
@@ -309,7 +308,7 @@ command 1: unshare -m true
         /usr/bin/unshare: ok
 ```
 
-See the [`kizz run` examples](@/reference/command-line.md) for an example of a task program block.
+See the [`mku run` examples](@/reference/command-line.md) for an example of a task program block.
 
 ### Compact text
 
@@ -318,11 +317,11 @@ a final block lists every path across the report once (grouped by access kind), 
 Paths accessed by the task program are included in this list.
 
 ```sh
-PATH=/usr/bin kizz execute --compact --output=report.txt -- wc -w notes.txt
+PATH=/usr/bin mku execute --compact --output=report.txt -- wc -w notes.txt
 ```
 
 ```text
-kizz observation report, version 1, compact
+MKUltra observation report, version 1, compact
 trace: complete
 totals: commands 1, cached 0, processes 1, programs 1, paths 6, connections 0
 paths by access: read 3, probe 2, list 0, write 0, exec 2, xattr 0
@@ -349,7 +348,7 @@ Compact mode merges the per-program observations from hierarchical mode, so the 
 
 ### Fetches in text
 
-For `kizz run`, a fetches block follows the task program (identical in hierarchical and compact modes).
+For `mku run`, a fetches block follows the task program (identical in hierarchical and compact modes).
 Text output omits this block when the task did not perform any fetches, whereas JSON output still includes `"fetches": []`.
 The block starts with `fetches:` and the count, followed by each fetch's number, kind, and canonical URL, with `decision:`,
 `revision:`, `stale:`, and `files:` underneath.
@@ -377,9 +376,9 @@ Text output escapes backslashes and control characters in every string—includi
 task names, and connections—so no value can split across lines:
 
 * backslashes are written `\\`, newlines `\n`, tabs `\t`, and carriage returns `\r`;
-* all other control characters (U+0000 through U+001F and U+007F through U+009F) and the line/paragraph separators
-  (U+2028 and U+2029)
-  are written as `\u{...}` using lowercase hexadecimal without leading zeros (for example, `\u{1b}` for ESC and `\u{0}` for U+0000);
+* all other control characters (U+0000 through U+001F and U+007F through U+009F)
+  and the line/paragraph separators (U+2028 and U+2029) are written as `\u{...}` using lowercase hexadecimal without leading zeros
+  (for example, `\u{1b}` for ESC and `\u{0}` for U+0000);
 * all other characters are written verbatim.
 
 Because backslashes themselves are escaped, the encoding is unambiguous and never causes two distinct strings to render identically.
@@ -389,12 +388,12 @@ JSON uses standard JSON string escaping instead of these text escapes.
 The following command passes an argument containing a tab and a backslash to `sh`, and checks a filename containing the byte `0xFF`:
 
 ```sh
-PATH=/usr/bin kizz execute --compact --output=report.txt -- \
+PATH=/usr/bin mku execute --compact --output=report.txt -- \
     sh -c 'test -e "$1" || test -e "$(printf "d\377e")"' sh "$(printf 'a\tb\\c')"
 ```
 
 ```text
-kizz observation report, version 1, compact
+MKUltra observation report, version 1, compact
 trace: complete
 totals: commands 1, cached 0, processes 2, programs 1, paths 8, connections 0
 paths by access: read 2, probe 5, list 0, write 0, exec 2, xattr 0
@@ -442,7 +441,7 @@ other characters below U+0020 use `\u00xx` with lowercase hexadecimal digits; an
 
 ### Versions
 
-`format` is `"kizz-execute"` and `version` is `1`.
+`format` is `"mkultra-execute"` and `version` is `1`.
 New fields may be added without incrementing `version`; changing a field's meaning or removing a field increments `version`.
 For example, `denial` and its members, connection `protocol`, DNS `lookups`, and soft `refusals` were all added in version 1.
 Consumers should check `format` and `version`, and ignore unknown fields.
@@ -453,8 +452,8 @@ Every field listed below is always present in the modes that include it (set to 
 
 * an `outcome` object includes `code`, `signal`, or `error` depending on its `kind`;
 * a process's `exit` object includes `code` or `signal` depending on its `kind`;
-* a connection object includes `address`, `protocol`, and `hosts` (for `ip`), `path` and optional `resolved` (for `unix`), or `name`
-  (for `abstract`) depending on its `kind`.
+* a connection object includes `address`, `protocol`, and `hosts` (for `ip`), `path` and optional `resolved` (for `unix`),
+  or `name` (for `abstract`) depending on its `kind`.
 
 An observation's `access` object contains only the access kinds observed for that path.
 Some fields appear only in hierarchical mode or only in compact mode, as noted in each entry below.
@@ -462,12 +461,12 @@ Some fields appear only in hierarchical mode or only in compact mode, as noted i
 ### Hierarchical JSON
 
 ```sh
-PATH=/usr/bin kizz execute --json --output=report.json -- wc -w notes.txt
+PATH=/usr/bin mku execute --json --output=report.json -- wc -w notes.txt
 ```
 
 ```json
 {
-  "format": "kizz-execute",
+  "format": "mkultra-execute",
   "version": 1,
   "mode": "hierarchical",
   "complete": true,
@@ -590,12 +589,12 @@ PATH=/usr/bin kizz execute --json --output=report.json -- wc -w notes.txt
 When a program is not found, the command includes a placeholder process with `pid` and `exit` set to `null`:
 
 ```sh
-PATH=/usr/bin kizz execute --json --output=report.json -- no-such-tool
+PATH=/usr/bin mku execute --json --output=report.json -- no-such-tool
 ```
 
 ```json
 {
-  "format": "kizz-execute",
+  "format": "mkultra-execute",
   "version": 1,
   "mode": "hierarchical",
   "complete": true,
@@ -665,12 +664,12 @@ PATH=/usr/bin kizz execute --json --output=report.json -- no-such-tool
 }
 ```
 
-Running `kizz run --json --output=run.json count` after the `count` task's command is cached marks the command as cached
+Running `mku run --json --output=run.json count` after the `count` task's command is cached marks the command as cached
 and records the file written by the task program:
 
 ```json
 {
-  "format": "kizz-execute",
+  "format": "mkultra-execute",
   "version": 1,
   "mode": "hierarchical",
   "complete": true,
@@ -711,7 +710,7 @@ and records the file written by the task program:
     }
   ],
   "task_program": {
-    "task": "kizz.md:5 (Count the words)",
+    "task": "mkultra.md:5 (Count the words)",
     "observations": [
       {
         "path": "/tmp/ref/demo/out/count.txt",
@@ -733,12 +732,12 @@ Compact mode omits `processes` (and omits `process` from `incomplete` reasons an
 Instead, it includes top-level `observations` and `connections` arrays, and `task_program` contains only `task`.
 
 ```sh
-PATH=/usr/bin kizz execute --compact --json --output=report.json -- unshare -m true
+PATH=/usr/bin mku execute --compact --json --output=report.json -- unshare -m true
 ```
 
 ```json
 {
-  "format": "kizz-execute",
+  "format": "mkultra-execute",
   "version": 1,
   "mode": "compact",
   "complete": false,
@@ -841,7 +840,7 @@ Each field is named by its path from the top-level object, using `.` for object 
 
 ### `format`
 
-String (`"kizz-execute"`): format name.
+String (`"mkultra-execute"`): format name.
 Both modes.
 
 ### `version`
@@ -936,7 +935,7 @@ Both modes.
 ### `commands`
 
 Array of commands in execution order.
-`kizz execute` includes one command; `kizz run` includes one for each step reached during the run.
+`mku execute` includes one command; `mku run` includes one for each step reached during the run.
 Both modes.
 
 ### `commands[].argv`
@@ -995,8 +994,8 @@ Both modes.
 
 ### `commands[].denial`
 
-Object or `null`: the network call kizz denied (see [Denials](#denials)), or `null` if no call was denied
-(always `null` for cached commands and under `kizz execute`).
+Object or `null`: the network call MKUltra denied (see [Denials](#denials)), or `null` if no call was denied
+(always `null` for cached commands and under `mku execute`).
 When non-null, all members below are present, with `null` for unknown values.
 Both modes.
 
@@ -1007,24 +1006,24 @@ Both modes.
 
 ### `commands[].denial.protocol`
 
-String or `null`: socket protocol (`tcp`, `udp`, or `protocol <N>` such as `protocol 132`), or `null` if kizz could not determine it
-(for example, a non-native call, unreadable registers, or an uninspectable socket).
+String or `null`: socket protocol (`tcp`, `udp`, or `protocol <N>` such as `protocol 132`),
+or `null` if MKUltra could not determine it (for example, a non-native call, unreadable registers, or an uninspectable socket).
 Both modes.
 
 ### `commands[].denial.address`
 
-String or `null`: destination IP address (for example, `127.0.0.1` or `::1`), or `null` if kizz could not read it.
+String or `null`: destination IP address (for example, `127.0.0.1` or `::1`), or `null` if MKUltra could not read it.
 Both modes.
 
 ### `commands[].denial.port`
 
-Number or `null`: destination port, or `null` if kizz could not read the destination.
+Number or `null`: destination port, or `null` if MKUltra could not read the destination.
 Both modes.
 
 ### `commands[].denial.hosts`
 
-Array of strings: hostnames the command looked up through kizz that resolved to the destination address, deduplicated and sorted.
-Empty if no recorded lookup matched or if kizz could not read the destination.
+Array of strings: hostnames the command looked up through MKUltra that resolved to the destination address, deduplicated and sorted.
+Empty if no recorded lookup matched or if MKUltra could not read the destination.
 Both modes.
 
 ### `commands[].denial.peer_address`
@@ -1093,10 +1092,10 @@ Hierarchical reports only.
 
 ### `commands[].changed_inputs`
 
-Array of changed inputs that triggered the command under `kizz run`, in reason order.
-Empty for cached commands, commands that ran without a changed input (such as a new command), and always empty under `kizz execute`
-(which does not use a cache).
-Each element uses the same data model as `kizz why` explanations.
+Array of changed inputs that triggered the command under `mku run`, in reason order.
+Empty for cached commands, commands that ran without a changed input (such as a new command),
+and always empty under `mku execute` (which does not use a cache).
+Each element uses the same data model as `mku why` explanations.
 Both modes.
 
 ### `commands[].changed_inputs[].path`
@@ -1166,13 +1165,13 @@ Both modes.
 
 ### `commands[].changed_inputs[].retyped`
 
-Array of strings: directory entries whose file type changed, or extended attributes whose value changed, sorted by name
-(same format as `added`).
+Array of strings: directory entries whose file type changed, or extended attributes whose value changed,
+sorted by name (same format as `added`).
 Both modes.
 
 ### `commands[].changed_inputs[].writer`
 
-String: who last wrote the input—the text following `last written by` in an explanation (for example, `something outside kizz`).
+String: who last wrote the input—the text following `last written by` in an explanation (for example, `something outside MKUltra`).
 Both modes.
 
 ### `commands[].changed_inputs[].self_inflicted`
@@ -1183,7 +1182,7 @@ Both modes.
 
 ### `commands[].lookups`
 
-Array of hostnames the command looked up through kizz (see [Names looked up](#names-looked-up)), deduplicated and sorted by name.
+Array of hostnames the command looked up through MKUltra (see [Names looked up](#names-looked-up)), deduplicated and sorted by name.
 Holds at most 1024 entries; `lookups_omitted` counts lookups beyond that cap.
 Empty if the command did not make any DNS queries, came from the cache, or did not have its DNS intercepted.
 Both modes.
@@ -1200,8 +1199,8 @@ Both modes.
 
 ### `commands[].lookups[].addresses`
 
-Array of strings: IP addresses returned for the hostname
-(for example, `140.82.112.3`), deduplicated and sorted, whether answered by kizz's own resolvers or forwarded.
+Array of strings: IP addresses returned for the hostname (for example, `140.82.112.3`), deduplicated and sorted,
+whether answered by MKUltra's own resolvers or forwarded.
 Empty for refused lookups or names with no address.
 Both modes.
 
@@ -1226,8 +1225,8 @@ Both modes.
 
 ### `commands[].refusals`
 
-Array of soft-refused calls made by the command
-(see [Soft refusals](#soft-refusals)), deduplicated and sorted by kind, then by target.
+Array of soft-refused calls made by the command (see [Soft refusals](#soft-refusals)), deduplicated and sorted by kind,
+then by target.
 Empty for cached commands.
 Both modes.
 
@@ -1239,8 +1238,8 @@ Both modes.
 
 ### `commands[].refusals[].target`
 
-String: call target—an IP address and port
-(such as `192.0.2.1:853` or `[::1]:53`), a Unix socket path as given by the command, or an abstract Unix socket name.
+String: call target—an IP address and port (such as `192.0.2.1:853` or `[::1]:53`), a Unix socket path as given by the command,
+or an abstract Unix socket name.
 Both modes.
 
 ### `commands[].refusals[].resolved`
@@ -1269,8 +1268,8 @@ Hierarchical reports only.
 
 ### `commands[].processes[].parent`
 
-Number or `null`: `id` of the parent process within the command's tree, or `null` if it has no parent in the tree
-(such as the command's first process).
+Number or `null`: `id` of the parent process within the command's tree,
+or `null` if it has no parent in the tree (such as the command's first process).
 Hierarchical reports only.
 
 ### `commands[].processes[].exit`
@@ -1322,7 +1321,7 @@ Hierarchical reports only.
 
 Array of paths accessed by the program, deduplicated and sorted by path.
 A successful `exec` is attributed to the newly executed program; a failed `exec` is attributed to the calling program.
-Paths checked by kizz when looking up the command's executable are attributed to the first program of the first process.
+Paths checked by MKUltra when looking up the command's executable are attributed to the first program of the first process.
 Hierarchical reports only.
 
 ### `commands[].processes[].programs[].observations[].path`
@@ -1368,8 +1367,8 @@ Hierarchical reports only.
 ### `commands[].processes[].programs[].connections`
 
 Array of network and Unix socket connections made by the program, deduplicated and sorted.
-An IP connection appears once per observed protocol, and once more with `protocol: null` if kizz did not learn the protocol.
-Kizz does not observe data received over connections.
+An IP connection appears once per observed protocol, and once more with `protocol: null` if MKUltra did not learn the protocol.
+MKUltra does not observe data received over connections.
 Hierarchical reports only.
 
 ### `commands[].processes[].programs[].connections[].kind`
@@ -1387,15 +1386,15 @@ Hierarchical reports only.
 
 String or `null`: socket protocol (`tcp`, `udp`, or `protocol <N>` such as `protocol 132`, matching `commands[].denial.protocol`),
 or `null` if unknown.
-Kizz learns the protocol only when it inspects the socket to enforce policy,
-so it is `null` under `kizz execute` and for steps with `network=True`.
+MKUltra learns the protocol only when it inspects the socket to enforce policy,
+so it is `null` under `mku execute` and for steps with `network=True`.
 Protocols are live data and are never persisted.
 Present only when `kind` is `ip`.
 Hierarchical reports only.
 
 ### `commands[].processes[].programs[].connections[].hosts`
 
-Array of strings: hostnames the command looked up through kizz that resolved to this address, deduplicated and sorted.
+Array of strings: hostnames the command looked up through MKUltra that resolved to this address, deduplicated and sorted.
 Empty if no recorded lookup matched (for example, when connecting directly to an IP address).
 Names beyond the `commands[].lookups` cap are not tracked and do not appear here.
 Present only when `kind` is `ip`.
@@ -1411,7 +1410,7 @@ Hierarchical reports only.
 
 String: resolved path after expanding `..` components and symbolic links within the command's root.
 Present only when `kind` is `unix` and the resolved path differs from `path`.
-Kizz resolves socket paths only when matching against a step's [`sockets`](@/reference/starlark.md#sockets) pattern list,
+MKUltra resolves socket paths only when matching against a step's [`sockets`](@/reference/starlark.md#sockets) pattern list,
 so this field appears only under a pattern list.
 Hierarchical reports only.
 
@@ -1423,13 +1422,13 @@ Hierarchical reports only.
 
 ### `task_program`
 
-Object recording the task program's own file accesses for `kizz run`, or `null` for `kizz execute`.
+Object recording the task program's own file accesses for `mku run`, or `null` for `mku execute`.
 This covers accesses made directly by the Starlark program (such as `fs.write`), not by commands it runs.
 Both modes.
 
 ### `task_program.task`
 
-String: task label as shown in kizz output (for example, `kizz.md:5 (Count the words)`).
+String: task label as shown in MKUltra output (for example, `mkultra.md:5 (Count the words)`).
 Both modes.
 
 ### `task_program.observations`
@@ -1482,7 +1481,7 @@ Hierarchical reports only.
 
 ### `fetches`
 
-Array of fetches performed by the task for `kizz run`, or `null` for `kizz execute` (identical in both modes).
+Array of fetches performed by the task for `mku run`, or `null` for `mku execute` (identical in both modes).
 Lists every `fetch()` call and remote `load()` in execution order,
 as described in [Seeing what was fetched](@/guide/fetching.md#seeing-what-was-fetched).
 Passwords, headers, and header values are never included.
@@ -1501,7 +1500,7 @@ Both modes.
 
 ### `fetches[].decision`
 
-String describing how kizz resolved the fetch (both modes):
+String describing how MKUltra resolved the fetch (both modes):
 
 * `changed`: checked upstream and content changed (or nothing was cached).
 * `unchanged`: checked upstream and content matched the cache.
@@ -1510,8 +1509,8 @@ String describing how kizz resolved the fetch (both modes):
 * `at_commit`: loaded a relative module at the parent remote module's cached commit without contacting upstream.
 * `immutable`: source is immutable and already cached, so upstream is never checked.
 * `offline`: running offline, so the cached copy or on-disk files were used without checking upstream.
-* `reused_after_failure`: upstream check failed without a response and `on_failure` fell back to the cached copy
-  (`error` gives the error message).
+* `reused_after_failure`: upstream check failed without a response
+  and `on_failure` fell back to the cached copy (`error` gives the error message).
 
 ### `fetches[].old_revision`
 
@@ -1556,8 +1555,8 @@ Both modes.
 
 ### `observations`
 
-Array of every distinct path across the report
-(including task program accesses), sorted by path, with all access kinds and outcomes observed anywhere in the report.
+Array of every distinct path across the report (including task program accesses), sorted by path,
+with all access kinds and outcomes observed anywhere in the report.
 Compact reports only.
 
 ### `observations[].path`
@@ -1624,8 +1623,8 @@ Compact reports only.
 
 ### `connections[].hosts`
 
-Array of strings: hostnames looked up by the command that made this connection and resolving to its address, deduplicated and sorted
-(same as program connections).
+Array of strings: hostnames looked up by the command that made this connection and resolving to its address,
+deduplicated and sorted (same as program connections).
 Present only when `kind` is `ip`.
 Compact reports only.
 

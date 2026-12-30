@@ -41,7 +41,7 @@
  * then the only call recorded on that path, so a tracer that missed it would record
  * the path differently.
  *
- * Linux also sets the extended attribute user.kizz, only on files that it creates
+ * Linux also sets the extended attribute user.mkultra, only on files that it creates
  * under out/linux, through out/linux/made-link, before a call reads, lists or
  * removes it under out/linux/made. It watches paths through an inotify instance and
  * a fanotify group that it creates itself, and with file_setattr it sets only the
@@ -55,7 +55,7 @@
  * a structure size of 0, or a flag that the call does not accept. So the check can
  * neither succeed nor change anything, and it records nothing under the task
  * directory. A call that returns ENOSYS is unavailable: ENOSYS means that the
- * kernel lacks the call, or that a seccomp filter installed before kizz's own
+ * kernel lacks the call, or that a seccomp filter installed before MKUltra's own
  * refuses it. EINVAL means that the call is available; any other result is a
  * mismatch, and the call then counts as available. file_getattr and file_setattr
  * also need the support of the file system of the task directory: where the
@@ -322,7 +322,7 @@ static const char *in_task(char *buffer, size_t size, const char *relative)
 }
 
 /* The payload of every datagram that the program sends. */
-static char payload[] = "kizz";
+static char payload[] = "mkultra";
 
 /* The address of the Unix socket `path`, with its length, its NUL byte included, in `length`. */
 static struct sockaddr_un unix_address(const char *path, socklen_t *length)
@@ -1323,7 +1323,7 @@ static void linux_changes(void)
 }
 
 /* The extended attribute that the Linux section sets, only on files that it creates. */
-#define ATTRIBUTE "user.kizz"
+#define ATTRIBUTE "user.mkultra"
 /* The value of ATTRIBUTE. */
 #define ATTRIBUTE_VALUE "coverage"
 
@@ -1529,7 +1529,7 @@ static int file_system_supports_file_getattr(void)
 /*
  * Check whether each gated call is available. First the kernel check: ENOSYS
  * means that the kernel lacks the call, or that a seccomp filter installed before
- * kizz's own refuses it, so the call is unavailable, and EINVAL that it is
+ * MKUltra's own refuses it, so the call is unavailable, and EINVAL that it is
  * available; any other result is a mismatch, and the call then counts as
  * available. Then, for the two file attribute calls, the file system check:
  * where the kernel has file_getattr, it is unavailable too when the file system
@@ -2213,7 +2213,7 @@ static long incomplete_call(const char *call, int *known)
         return syscall(SYS_umount2, MISSING, 0);
     }
     if (strcmp(call, "fsopen") == 0) {
-        return syscall(SYS_fsopen, "kizz-no-such-file-system", 0);
+        return syscall(SYS_fsopen, "mkultra-no-such-file-system", 0);
     }
     if (strcmp(call, "fsconfig") == 0) {
         return syscall(SYS_fsconfig, -1, 0, "ro", NULL, 0);
@@ -2279,7 +2279,7 @@ static long incomplete_call(const char *call, int *known)
  * run as incompletely traced, and exit with 0 whatever it returns. For
  * open_tree_attr and fchroot, which a kernel may lack, also print whether the call
  * is available: it is unavailable when it failed with ENOSYS, because the kernel
- * lacks it or a seccomp filter installed before kizz's own refuses it.
+ * lacks it or a seccomp filter installed before MKUltra's own refuses it.
  */
 static int incomplete(const char *call)
 {

@@ -4,7 +4,7 @@ weight = 3
 sort_by = "weight"
 +++
 
-This section holds reports about kizz itself.
+This section holds reports about MKUltra itself.
 
 ## Pages
 

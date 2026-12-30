@@ -8,7 +8,7 @@
 
 #title-bar(
   "DNS interception and network allow-list enforcement",
-  subtitle: "Kizz intercepts port 53 so hostname rules work reliably even when CDN or GitHub IPs rotate.",
+  subtitle: "MKUltra intercepts port 53 so hostname rules work reliably even when CDN or GitHub IPs rotate.",
 )
 
 #align(center)[
@@ -32,10 +32,10 @@
   node-box(
     "Plain DNS  (UDP / TCP port 53)",
     body: [
-      Destination rewritten to kizz's per-command loopback DNS endpoint (`127.0.0.1` / `[::1]`):
+      Destination rewritten to MKUltra's per-command loopback DNS endpoint (`127.0.0.1` / `[::1]`):
       #v(4pt)
       • `network=False` → replies `REFUSED`, records name \
-      • `network=[...]` → answers allowed hostnames from kizz's name cache and adds IPs to the live allow-list; other names get `REFUSED` \
+      • `network=[...]` → answers allowed hostnames from MKUltra's name cache and adds IPs to the live allow-list; other names get `REFUSED` \
       • `network=True` / `execute` → forwards & records names
     ],
     fill: blue-fill,

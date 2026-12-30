@@ -34,7 +34,7 @@ def build_rustdoc():
         "--no-deps",
         "--all-features",
         static_dir="docs/static/rustdoc",
-        index_crate="kizz_core",
+        index_crate="mkultra_core",
         network=allow(CRATES_IO),
     )
 
@@ -54,7 +54,7 @@ def build_stdlib_docs():
 
 
 def build_skill_docs():
-    """Generate the agent skill page `docs/content/skill/_index.md` from `crates/kizz/skill/SKILL.md`."""
+    """Generate the agent skill page `docs/content/skill/_index.md` from `crates/mkultra/skill/SKILL.md`."""
     task_env("PATH")
     run(
         "python3",
