@@ -844,7 +844,9 @@ fn a_denied_build_beside_a_running_allowed_build_on_one_cache() -> TestResult {
 }
 
 /// A `bash` command, as Starlark source in double quotes, that sends one A query
-/// for `name` over UDP to `127.0.0.1:53` with `printf`, then runs `then`.
+/// for `name` over UDP to `127.0.0.1:53`, reads the reply so the loopback DNS
+/// endpoint has recorded the lookup before the command exits, and then runs
+/// `then`.
 fn lookup_command(
     name: &str,
     then: &str,
@@ -860,7 +862,9 @@ fn lookup_command(
         write!(bytes, "\\\\x{byte:02x}").unwrap_or_default();
     }
     format!(
-        "run(\"bash\", \"-c\", \"printf '{bytes}' > /dev/udp/127.0.0.1/53; {then}\", expect = [0], inline_shell_reason = \"clones test: the shell script is the step under test or the simplest stand-in for one\")"
+        "run(\"bash\", \"-c\", \"exec 3<>/dev/udp/127.0.0.1/53; printf '{bytes}' >&3; dd bs=512 \
+         count=1 <&3 >/dev/null 2>&1; {then}\", expect = [0], inline_shell_reason = \"clones \
+         test: the shell script is the step under test or the simplest stand-in for one\")"
     )
 }
 
