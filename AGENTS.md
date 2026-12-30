@@ -39,6 +39,7 @@ If a seccomp filter refuses calls before MKUltra's tracer sees them,
 * Every file under `crates/mkultra/skill/` is licensed under Apache-2.0, not AGPL-3.0-only, and has no AGPL header:
   a skill there carries `license: Apache-2.0` in its frontmatter,
   then `<!-- Copyright (c) 2026 Sakura Industries LLC. SPDX-License-Identifier: Apache-2.0 -->` after the frontmatter.
+  Keep `crates/mkultra/skill/SKILL.md` ideally under 8,000 bytes without overfitting; tests enforce a hard cap of 10,000 bytes.
 * `.agents/skills/mkultra/SKILL.md` is also Apache-2.0: it is the stub that `mku skill --install .agents/skills` writes,
   and it is never edited by hand.
   After a change of `crates/mkultra/skill/stub.md`, run that command again with `--force`.

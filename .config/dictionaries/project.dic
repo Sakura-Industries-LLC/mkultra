@@ -387,6 +387,7 @@ openat
 opendir
 openpt
 osrelease
+overfitting
 pagable
 partialclone
 partialclonefilter

@@ -6,7 +6,7 @@ license: Apache-2.0
 
 <!-- Copyright (c) 2026 Sakura Industries LLC. SPDX-License-Identifier: Apache-2.0 -->
 
-This is the guide of MKUltra `{{mkultra_version}}`; `mku skill` prints the installed one's guide.
+Guide for MKUltra `{{mkultra_version}}`; `mku skill` prints the installed version's guide.
 
 ## Mental model
 
@@ -18,10 +18,10 @@ This is the guide of MKUltra `{{mkultra_version}}`; `mku skill` prints the insta
   (read, probe, list, write, exec, xattr), with its exit status and its output.
 * The step key hashes what is known before the command runs, such as the task program and the modules it loads,
   the working directory, the arguments, the environment, `stdin`, and the `ignore` and `track` patterns.
-* The cache check compares every recorded path with the file system.
+* The cache check compares each recorded path with disk.
   If everything matches, the step is a cache hit: `run()` returns the recorded exit status and output, and nothing runs.
   When every difference is on an output that the command only wrote,
-  MKUltra restores the missing or modified outputs from the cache instead of running the command; any other difference runs it.
+  MKUltra restores missing or modified outputs from cache instead of running the command; any other difference runs it.
 * `env` starts empty, and the environment is part of the step key: inherit only what the task needs,
   such as `env.inherit("PATH", "HOME")`.
 * `expect`, `network`, `sockets` and `inline_shell_reason` are not part of the step key.
@@ -64,8 +64,8 @@ This is the guide of MKUltra `{{mkultra_version}}`; `mku skill` prints the insta
   Paths are relative to the task's directory, but a module's `load()` is relative to the module.
 * Use the standard library where it covers the job: `stdlib/language/`
   (Rust, Python, Typst), `stdlib/service/` (GitHub), `stdlib/os/` (Linux) and `stdlib/tool/` (mise, containers, MKUltra).
-  It is not built into MKUltra: `load()` it by path or as a remote module pinned with `?ref=`.
-* Put the logic that several tasks share in Starlark functions in a module that they `load()`, such as `build/common.star`.
+  Not built into MKUltra: `load()` by path or pinned remote URL (`?ref=`).
+* Share logic across tasks as Starlark functions in a loaded module, such as `build/common.star`.
 
 ## Workflow
 

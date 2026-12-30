@@ -38,8 +38,9 @@ const COPYRIGHT: &str =
 /// The most lines that the full skill may have.
 const MAX_LINES: usize = 120;
 
-/// The most bytes that the full skill may have.
-const MAX_BYTES: usize = 8000;
+/// The hard cap in bytes that the full skill may have (ideally kept under
+/// 8000 bytes without overfitting).
+const MAX_BYTES: usize = 10000;
 
 /// The skill's source, read from the repository.
 fn source() -> String {
@@ -168,7 +169,7 @@ fn the_frontmatter_is_first_and_parses() {
     );
 }
 
-/// The skill is at most 120 lines and 8000 bytes, and has no level-1 heading.
+/// The skill is at most 120 lines and 10000 bytes, and has no level-1 heading.
 #[test]
 fn the_skill_is_short_and_has_no_level_1_heading() {
     let skill = expected();
