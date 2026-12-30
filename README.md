@@ -1,6 +1,6 @@
 # MKUltra
 
-![MKUltra](branding/mkultra-readme-banner.png)
+![MKUltra](branding/mkultra-readme-banner-transparent.png)
 
 [![Release build](https://github.com/Sakura-Industries-LLC/mkultra/actions/workflows/release.yml/badge.svg)](https://github.com/Sakura-Industries-LLC/mkultra/actions/workflows/release.yml)
 [![Latest release](https://img.shields.io/github/v/release/Sakura-Industries-LLC/mkultra)](https://github.com/Sakura-Industries-LLC/mkultra/releases/latest)
