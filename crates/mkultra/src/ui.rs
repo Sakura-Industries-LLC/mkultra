@@ -98,6 +98,8 @@ mod sgr {
     pub(super) const BOLD_RED: &str = "1;31";
     /// Bold green: the verdict of a build that succeeded.
     pub(super) const BOLD_GREEN: &str = "1;32";
+    /// The logo red `#E0372A`, as a 24-bit color: the startup banner.
+    pub(super) const BANNER: &str = "38;2;224;55;42";
 }
 
 /// How MKUltra's standard output shows lines: whether it is a terminal, its width in
@@ -410,17 +412,30 @@ fn clear_status() {
     erase_status(io::stdout().lock(), &STATUS_SHOWN);
 }
 
-/// FIGlet-style `mkultra` banner lines printed above command output.
-const BANNER_LINES: [&str; 5] = [
-    r"           _           _ _",
-    r" _ __ ___ | | __ _   _| | |_ _ __  __ _",
-    r"| '_ ` _ \| |/ /| | | | | __| '__|/ _` |",
-    r"| | | | | |   < | |_| | | |_| |  | (_| |",
-    r"|_| |_| |_|_|\_\ \__,_|_|\__|_|   \__,_|",
+/// The startup banner printed above command output: the `MK` badge in columns
+/// 0–15, the lettering `MKULTRA` from column 20 in rows 1–4, and the byline from
+/// column 20 in row 6. Every row is right-padded with spaces to 68 columns.
+const BANNER_LINES: [&str; 8] = [
+    " ▄████████████▄                                                     ",
+    "██  ▀██▀  ██  ██    ██▄ ▄██ ██ ▄█▀ ██  ██ ██    ██████ █████▄ ▄████▄",
+    "██  ▄  ▄  █  ███    ██▀█▀██ ███▀   ██  ██ ██      ██   ██▄▄██ ██  ██",
+    "██  ████    ████    ██   ██ ███▄   ██  ██ ██      ██   ██▀██  ██████",
+    "██  ████▀▀  ████    ██   ██ ██ ▀█▄ ▀████▀ █████   ██   ██  ██ ██  ██",
+    "██  ████  █  ███                                                    ",
+    "██  ████  ██  ██    Your build, your control                        ",
+    " ▀████████████▀                                                     ",
 ];
 
-/// ANSI 256-color ramp used to render the banner from blue to purple.
-const BANNER_COLORS: [u8; 5] = [33, 39, 63, 99, 129];
+/// The rows of [`BANNER_LINES`], each in the logo red when `color`, each
+/// followed by a newline.
+fn banner_art(color: bool) -> String {
+    let mut art = String::new();
+    for row in BANNER_LINES {
+        art.push_str(&paint(row, sgr::BANNER, color));
+        art.push('\n');
+    }
+    art
+}
 
 /// Write `text` to `stream` and flush it. A write or a flush that fails, such as
 /// one to a closed pipe, is dropped, where the `print!` macros would panic.
@@ -470,13 +485,7 @@ pub(crate) fn print_banner() {
         });
 
     out(format_args!("\n"));
-    for (line, color) in BANNER_LINES.iter().zip(BANNER_COLORS) {
-        out(format_args!("{}\n", style(line).color256(color).bold()));
-    }
-    out(format_args!(
-        "{}\n",
-        style("Traced, cached builds from mkultra.md files").yellow()
-    ));
+    out(format_args!("{}", banner_art(console::colors_enabled())));
     out(format_args!(
         "{}\n",
         style(format!(
@@ -832,8 +841,8 @@ mod tests {
     };
 
     use super::{
-        Screen, draw_status, erase_status, failure_header_text, final_text, parse_failure_message,
-        progress_text, status_text, warning_text, write_to,
+        BANNER_LINES, Screen, banner_art, columns, draw_status, erase_status, failure_header_text,
+        final_text, parse_failure_message, progress_text, status_text, warning_text, write_to,
     };
     use crate::cli::cli;
 
@@ -1160,5 +1169,60 @@ mod tests {
                  unchanged  0.1s\n"
             )
         );
+    }
+
+    #[test]
+    fn banner_rows_are_68_columns_wide() {
+        for row in BANNER_LINES {
+            assert_eq!(columns(row), 68, "{row:?}");
+        }
+    }
+
+    #[test]
+    fn banner_art_rows_hold_only_block_characters() {
+        for (index, row) in BANNER_LINES.iter().enumerate() {
+            if index == 6 {
+                continue;
+            }
+            assert!(
+                row.chars().all(|c| matches!(c, ' ' | '█' | '▀' | '▄')),
+                "row {index}: {row:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn banner_byline_starts_at_the_lettering_edge() {
+        let byline = "Your build, your control";
+        let row: Vec<char> = BANNER_LINES[6].chars().collect();
+        let at_20: String = row[20..20 + byline.chars().count()].iter().collect();
+        assert_eq!(at_20, byline);
+        assert!(row[16..20].iter().all(|&c| c == ' '));
+        for (index, row) in BANNER_LINES.iter().enumerate().take(5).skip(1) {
+            let first = row
+                .chars()
+                .skip(16)
+                .position(|c| c != ' ')
+                .map(|offset| offset + 16);
+            assert_eq!(first, Some(20), "row {index}");
+        }
+    }
+
+    #[test]
+    fn banner_art_without_color_is_the_plain_rows() {
+        let art = banner_art(false);
+        assert!(!art.contains('\u{1b}'));
+        assert_eq!(art.lines().collect::<Vec<_>>(), BANNER_LINES);
+    }
+
+    #[test]
+    fn banner_art_with_color_is_each_row_in_logo_red() {
+        let art = banner_art(true);
+        let lines: Vec<&str> = art.lines().collect();
+        assert_eq!(lines.len(), BANNER_LINES.len());
+        for (line, row) in lines.iter().zip(BANNER_LINES) {
+            assert_eq!(*line, format!("\u{1b}[38;2;224;55;42m{row}\u{1b}[0m"));
+            assert_eq!(line.matches('\u{1b}').count(), 2);
+        }
     }
 }

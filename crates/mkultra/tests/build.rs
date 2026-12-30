@@ -5265,7 +5265,7 @@ fn json_writes_no_banner_and_no_escape() -> TestResult {
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let stdout = String::from_utf8(output.stdout)?;
     assert!(!stdout.contains('\u{1b}'), "{stdout}");
-    assert!(!stdout.contains("Traced, cached builds"), "{stdout}");
+    assert!(!stdout.contains("Your build, your control"), "{stdout}");
     assert_record_fields(&stdout)?;
     Ok(())
 }

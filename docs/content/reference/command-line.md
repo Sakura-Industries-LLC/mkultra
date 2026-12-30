@@ -102,7 +102,7 @@ and `--color never` on a terminal still prints both (when `--banner` is passed).
 
 ### `--banner`
 
-Show the ASCII startup banner when writing to a terminal.
+Show the startup banner when writing to a terminal.
 Off by default.
 
 ### `-v`, `--verbose`
