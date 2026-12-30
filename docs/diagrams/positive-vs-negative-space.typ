@@ -8,7 +8,7 @@
 
 #title-bar(
   "Negative space vs. positive space",
-  subtitle: "Traditional build tools ask you to declare every input; kizz observes everything and lets you carve out noise.",
+  subtitle: "Traditional build tools ask you to declare every input; MKUltra observes everything and lets you carve out noise.",
 )
 
 #lane(
@@ -47,7 +47,7 @@
 #v(8pt)
 
 #lane(
-  "Positive space  (kizz)",
+  "Positive space  (MKUltra)",
   accent: green-stroke,
   grid(
     columns: (1fr, auto, 1.35fr, auto, 1.15fr),
@@ -71,7 +71,7 @@
     arrow-right(color: green-stroke),
     node-box(
       "Carve out noise with ignore=[]",
-      body: [Exclude disposable tool caches; `kizz why` shows exact ground truth for any re-run.],
+      body: [Exclude disposable tool caches; `mku why` shows exact ground truth for any re-run.],
       fill: green-fill,
       stroke-color: green-stroke,
       title-color: green-ink,

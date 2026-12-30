@@ -16,7 +16,7 @@ container whose reference file it reads.
 
 Example:
     ```starlark
-    load("github://Sakura-Industries-LLC/kizz//stdlib/tool/mise.star?ref=<tag>", "mise_pins")
+    load("github://Sakura-Industries-LLC/mkultra//stdlib/tool/mise.star?ref=<tag>", "mise_pins")
 
     env.inherit("PATH")
     if fs.exists("/toolchain/mise.toml"):

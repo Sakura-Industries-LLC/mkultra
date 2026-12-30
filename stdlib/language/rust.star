@@ -14,7 +14,7 @@ CLI arguments, `network` rules, and all other `run()` keyword options.
 
 Example:
     ```starlark
-    load("github://Sakura-Industries-LLC/kizz//stdlib/language/rust.star?ref=<tag>", "CRATES_IO", "cargo_clippy", "crate_version")
+    load("github://Sakura-Industries-LLC/mkultra//stdlib/language/rust.star?ref=<tag>", "CRATES_IO", "cargo_clippy", "crate_version")
 
     env.inherit("PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME")
     cargo_clippy("--workspace", "--all-targets", lints=["-D", "warnings"], network=CRATES_IO)
@@ -273,7 +273,7 @@ def cargo_rustdoc(*args, static_dir=None, index_crate=None, rustdocflags="-D war
             (for example, `"docs/static/rustdoc"`). Replaced only if it does not
             already point to the doc directory. Defaults to `None`.
         index_crate: Optional crate module name (with underscores, such as
-            `"kizz_core"`). If `<doc_dir>/<index_crate>/index.html` is missing,
+            `"mkultra_core"`). If `<doc_dir>/<index_crate>/index.html` is missing,
             forces `always=True` so a stale cache hit cannot leave the generated
             docs absent. Defaults to `None`.
         rustdocflags: Value for `RUSTDOCFLAGS` merged over `env`, or `None` to

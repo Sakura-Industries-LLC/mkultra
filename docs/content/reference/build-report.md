@@ -1,15 +1,15 @@
 +++
-title = "The kizz build records"
+title = "The mku build records"
 weight = 6
 +++
 
-This page describes every record and field written by `kizz build --json` and `kizz build --output`.
+This page describes every record and field written by `mku build --json` and `mku build --output`.
 
 ## Overview
 
 The records use JSON Lines: one JSON object per line, each with a `type` field.
-`kizz build --json` writes them to standard output instead of text, and `kizz build --output=<file>` writes them to a file,
-as described in [the command line](@/reference/command-line.md#kizz-build).
+`mku build --json` writes them to standard output instead of text, and `mku build --output=<file>` writes them to a file,
+as described in [the command line](@/reference/command-line.md#mku-build).
 They reflect the same build as the text output, so their statuses and counts match the progress lines and the final summary line.
 
 Records appear in this order:
@@ -26,7 +26,7 @@ Records appear in this order:
 
 Every selected task gets a `task` record regardless of `--verbose`, except in an interrupted build,
 where tasks the build never reached are omitted.
-If a build fails because kizz cannot use its cache, it does not write any records:
+If a build fails because MKUltra cannot use its cache, it does not write any records:
 `--json` leaves standard output empty and writes the error to standard error.
 Every record includes all fields for its type in the order listed on this page; fields without a value are `null`.
 When a field holds an array of objects, such as `input.fields`, its nested members are documented as `input.fields[].name`.
@@ -44,7 +44,7 @@ The first record of every build.
 
 ### `build.format`
 
-Format name: `"kizz-build"`.
+Format name: `"mkultra-build"`.
 
 ### `build.version`
 
@@ -68,7 +68,7 @@ The task name.
 
 ### `task.file`
 
-Path to the task's `kizz.md` relative to the current directory, as shown in progress lines.
+Path to the task's `mkultra.md` relative to the current directory, as shown in progress lines.
 
 ### `task.line`
 
@@ -91,7 +91,7 @@ such as `"new"` or `"changed (2 read, 1 probe)"` (never a path or name), or `"un
 ### `task.seconds`
 
 Duration of the run: the sum of durations for its steps that ran and its fetches that changed files.
-For a fully cached task, the time kizz spent on its latest run.
+For a fully cached task, the time MKUltra spent on its latest run.
 
 ### `task.last_seconds`
 
@@ -112,7 +112,7 @@ The task name (same as `task.task`).
 
 ### `step.file`
 
-Path to the task's `kizz.md` (same as `task.file`).
+Path to the task's `mkultra.md` (same as `task.file`).
 
 ### `step.line`
 
@@ -138,7 +138,7 @@ For a fetch, its kind and canonical URL.
 ### `step.status`
 
 Step status, matching its step line: `"cached"` for a cached step; what changed for a fetch;
-`"denied"` for a step whose network call kizz blocked under [`network = False`](@/reference/starlark.md#network)
+`"denied"` for a step whose network call MKUltra blocked under [`network = False`](@/reference/starlark.md#network)
 or outside its `network` allow-list.
 
 ### `step.ok`
@@ -160,7 +160,7 @@ A step's `input` records immediately follow its `step` record, in the order they
 Cached steps and steps that ran without a changed input (such as `new`) do not emit `input` records.
 A step that ran because its previous run could not be cached emits one `input` record for each input that changed since that run.
 These fields describe how the command used the path and what changed;
-kizz never uses them to decide whether excluding a path is safe.
+MKUltra never uses them to decide whether excluding a path is safe.
 
 ### `input.type`
 
@@ -172,7 +172,7 @@ The task name (same as `task.task`).
 
 ### `input.file`
 
-Path to the task's `kizz.md` (same as `task.file`).
+Path to the task's `mkultra.md` (same as `task.file`).
 
 ### `input.line`
 
@@ -246,7 +246,7 @@ Directory entries whose file type changed, or extended attributes whose value ch
 
 ### `input.writer`
 
-Who last wrote the input: the text following `"last written by"` in the explanation (for example, `"something outside kizz"`).
+Who last wrote the input: the text following `"last written by"` in the explanation (for example, `"something outside MKUltra"`).
 
 ### `input.self_inflicted`
 
@@ -269,7 +269,7 @@ The task name (same as `task.task`).
 
 ### `failure.file`
 
-Path to the task's `kizz.md` (same as `task.file`).
+Path to the task's `mkultra.md` (same as `task.file`).
 
 ### `failure.line`
 
@@ -329,7 +329,7 @@ The same last 40 lines of each output stream shown in the failure block
 ### `failure.output_lines`
 
 Total number of lines in the command's output, or `null` if there is no command.
-Run `kizz why <file>:<line>` to view all stored lines.
+Run `mku why <file>:<line>` to view all stored lines.
 
 ## `warning` records
 
@@ -354,7 +354,7 @@ Number of warnings of this kind that occurred.
 
 ### `warning.first_file`
 
-Path to the `kizz.md` of the first task with this warning, or `null` if not associated with a task.
+Path to the `mkultra.md` of the first task with this warning, or `null` if not associated with a task.
 
 ### `warning.first_line`
 
@@ -404,5 +404,5 @@ Total build duration in seconds.
 
 Exit code of the build (for example, `0`, `1`, or `130`).
 This value is determined when the build finishes, before writing records to `--output`.
-If writing `--output` fails, kizz exits with `2`,
+If writing `--output` fails, MKUltra exits with `2`,
 while the `summary` record already written to standard output by `--json` still reports `0`.

@@ -63,7 +63,7 @@
     ),
     node-box(
       "fetch(..., vendor=True)",
-      body: [Commits tree + `.kizz.vendor` SHA-256 manifest; works offline with an empty cache.],
+      body: [Commits tree + `.mkultra.vendor` SHA-256 manifest; works offline with an empty cache.],
       fill: amber-fill,
       stroke-color: amber-stroke,
       title-color: amber-ink,

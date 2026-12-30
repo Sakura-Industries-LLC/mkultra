@@ -24,7 +24,7 @@
 # STATE then ends with `@` and the names of the recorded attributes in the `user.` namespace, which the program
 # sets, joined with `,`; names in other namespaces depend on the machine and are left out.
 # For a symbolic link, `/` and the names of the attributes of what it points to follow, such as
-# symlink:t:file@/user.kizz.
+# symlink:t:file@/user.mkultra.
 #
 # PLATFORM is where the path is touched: all, every platform, for the portable core; linux, for the Linux
 # section; or linux-x86_64, for the code that the Linux section compiles only where a call exists that
@@ -46,7 +46,7 @@
 #
 # Each SOURCE is a call that touches the path in the run, as ORIGIN:NAME:OUTCOME:KINDS.
 # ORIGIN is sys, for a tracked system call that coverage.c makes through syscall(); libc, for a function of
-# the C library; kizz, for kizz's own start of the program with a traced execve; or kernel, for a file that the
+# the C library; MKUltra, for MKUltra's own start of the program with a traced execve; or kernel, for a file that the
 # kernel loads to run a program without a system call of its own: interpreter, the interpreter that the #! line
 # of a script that a process runs names, and interpreter_of_interpreter, the interpreter of an interpreter that
 # is a script itself, at any depth.
@@ -72,9 +72,9 @@
 # connect, sendto, sendmsg or sendmmsg, through syscall() or the C library.
 # A destination is recorded once, however many calls connect or send to it.
 
-# The program, which kizz starts with execve, the portable core's child runs again with execv, and the kernel
+# The program, which MKUltra starts with execve, the portable core's child runs again with execv, and the kernel
 # runs as the interpreter of the script in/linux/interp/inner.
-coverage exec file+hash all kizz:execve:ok:exec libc:execv:ok:exec kernel:interpreter_of_interpreter:ok:exec
+coverage exec file+hash all mkultra:execve:ok:exec libc:execv:ok:exec kernel:interpreter_of_interpreter:ok:exec
 
 # Portable core: the output directories; out must not exist, and a second mkdir of out/core fails with EEXIST.
 out write dir all libc:mkdir:ok:write
@@ -447,49 +447,49 @@ out/linux/made-link/fanotify write file linux sys:openat:ok:write
 out/linux/made/fanotify probe file linux sys:fanotify_mark:ok:probe
 out/linux/fanotify-missing probe absent linux sys:fanotify_mark:ENOENT:probe
 
-# getxattr, lgetxattr, fgetxattr and getxattrat: reads of user.kizz, which setxattr set through
+# getxattr, lgetxattr, fgetxattr and getxattrat: reads of user.mkultra, which setxattr set through
 # out/linux/made-link, by path, through a descriptor, from a descriptor and on the empty path with
 # AT_EMPTY_PATH; getxattr also through a link to such a file, whose attributes are recorded with those of what
 # it points to, and with ENODATA for a missing attribute and ERANGE for a buffer too small, which record the
 # xattr kind; missing names fail with ENOENT. The group of getxattrat is gated on it.
 out/linux/made-link/getxattr write file linux sys:openat:ok:write sys:setxattr:ok:write
-out/linux/made/getxattr xattr file@user.kizz linux sys:getxattr:ok:xattr
+out/linux/made/getxattr xattr file@user.mkultra linux sys:getxattr:ok:xattr
 out/linux/getxattr-missing probe absent linux sys:getxattr:ENOENT:probe
 out/linux/made-link/getxattr-nodata write file linux sys:openat:ok:write
 out/linux/made/getxattr-nodata xattr file@ linux sys:getxattr:ENODATA:xattr
 out/linux/made-link/getxattr-range write file linux sys:openat:ok:write sys:setxattr:ok:write
-out/linux/made/getxattr-range xattr file@user.kizz linux sys:getxattr:ERANGE:xattr
+out/linux/made/getxattr-range xattr file@user.mkultra linux sys:getxattr:ERANGE:xattr
 out/linux/made-link/getxattr-link write symlink:getxattr:file linux sys:symlinkat:ok:write
-out/linux/made/getxattr-link xattr symlink:getxattr:file@/user.kizz linux sys:getxattr:ok:xattr
+out/linux/made/getxattr-link xattr symlink:getxattr:file@/user.mkultra linux sys:getxattr:ok:xattr
 out/linux/made-link/lgetxattr write file linux sys:openat:ok:write sys:setxattr:ok:write
-out/linux/made/lgetxattr xattr file@user.kizz linux sys:lgetxattr:ok:xattr
+out/linux/made/lgetxattr xattr file@user.mkultra linux sys:lgetxattr:ok:xattr
 out/linux/lgetxattr-missing probe absent linux sys:lgetxattr:ENOENT:probe
 out/linux/made-link/fgetxattr write file linux sys:openat:ok:write sys:setxattr:ok:write
-out/linux/made/fgetxattr xattr file@user.kizz linux sys:fgetxattr:ok:xattr
+out/linux/made/fgetxattr xattr file@user.mkultra linux sys:fgetxattr:ok:xattr
 out/linux/made-link/getxattrat write file linux/getxattrat sys:openat:ok:write sys:setxattr:ok:write
-out/linux/made/getxattrat xattr file@user.kizz linux/getxattrat sys:getxattrat:ok:xattr
+out/linux/made/getxattrat xattr file@user.mkultra linux/getxattrat sys:getxattrat:ok:xattr
 out/linux/made-link/getxattrat-at write file linux/getxattrat sys:openat:ok:write sys:setxattr:ok:write
-out/linux/made/getxattrat-at xattr file@user.kizz linux/getxattrat sys:getxattrat:ok:xattr
+out/linux/made/getxattrat-at xattr file@user.mkultra linux/getxattrat sys:getxattrat:ok:xattr
 out/linux/made-link/getxattrat-empty write file linux/getxattrat sys:openat:ok:write sys:setxattr:ok:write
-out/linux/made/getxattrat-empty xattr file@user.kizz linux/getxattrat sys:getxattrat:ok:xattr
+out/linux/made/getxattrat-empty xattr file@user.mkultra linux/getxattrat sys:getxattrat:ok:xattr
 out/linux/getxattrat-missing probe absent linux/getxattrat sys:getxattrat:ENOENT:probe
 
 # listxattr, llistxattr, flistxattr and listxattrat: lists of the attributes of files on which setxattr set
-# user.kizz through out/linux/made-link, by path and through a descriptor; missing names fail with ENOENT.
+# user.mkultra through out/linux/made-link, by path and through a descriptor; missing names fail with ENOENT.
 # The group of listxattrat is gated on it.
 out/linux/made-link/listxattr write file linux sys:openat:ok:write sys:setxattr:ok:write
-out/linux/made/listxattr xattr file@user.kizz linux sys:listxattr:ok:xattr
+out/linux/made/listxattr xattr file@user.mkultra linux sys:listxattr:ok:xattr
 out/linux/listxattr-missing probe absent linux sys:listxattr:ENOENT:probe
 out/linux/made-link/llistxattr write file linux sys:openat:ok:write sys:setxattr:ok:write
-out/linux/made/llistxattr xattr file@user.kizz linux sys:llistxattr:ok:xattr
+out/linux/made/llistxattr xattr file@user.mkultra linux sys:llistxattr:ok:xattr
 out/linux/llistxattr-missing probe absent linux sys:llistxattr:ENOENT:probe
 out/linux/made-link/flistxattr write file linux sys:openat:ok:write sys:setxattr:ok:write
-out/linux/made/flistxattr xattr file@user.kizz linux sys:flistxattr:ok:xattr
+out/linux/made/flistxattr xattr file@user.mkultra linux sys:flistxattr:ok:xattr
 out/linux/made-link/listxattrat write file linux/listxattrat sys:openat:ok:write sys:setxattr:ok:write
-out/linux/made/listxattrat xattr file@user.kizz linux/listxattrat sys:listxattrat:ok:xattr
+out/linux/made/listxattrat xattr file@user.mkultra linux/listxattrat sys:listxattrat:ok:xattr
 out/linux/listxattrat-missing probe absent linux/listxattrat sys:listxattrat:ENOENT:probe
 
-# setxattr, lsetxattr, fsetxattr and setxattrat: writes of user.kizz on files made through out/linux/made-link,
+# setxattr, lsetxattr, fsetxattr and setxattrat: writes of user.mkultra on files made through out/linux/made-link,
 # by path and through a descriptor; missing names fail with ENOENT. The group of setxattrat is gated on it.
 out/linux/made-link/setxattr write file linux sys:openat:ok:write
 out/linux/made/setxattr write file linux sys:setxattr:ok:write
@@ -503,7 +503,7 @@ out/linux/made-link/setxattrat write file linux/setxattrat sys:openat:ok:write
 out/linux/made/setxattrat write file linux/setxattrat sys:setxattrat:ok:write
 out/linux/setxattrat-missing probe absent linux/setxattrat sys:setxattrat:ENOENT:probe
 
-# removexattr, lremovexattr, fremovexattr and removexattrat: removals of user.kizz, which setxattr set through
+# removexattr, lremovexattr, fremovexattr and removexattrat: removals of user.mkultra, which setxattr set through
 # out/linux/made-link, by path and through a descriptor; missing names fail with ENOENT.
 # The group of removexattrat is gated on it.
 out/linux/made-link/removexattr write file linux sys:openat:ok:write sys:setxattr:ok:write

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Shared palette, typography, and drawing helpers for kizz documentation diagrams.
+// Shared palette, typography, and drawing helpers for MKUltra documentation diagrams.
 // Pure Typst (no external packages) so diagrams compile offline with `typst compile`.
 
 #let bg-card = rgb("#f8fafc")

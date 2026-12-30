@@ -1,9 +1,9 @@
-# cargo-deny configuration for the kizz workspace.
+# cargo-deny configuration for the MKUltra workspace.
 #
-# The advisory and dependency policy tasks in kizz.md use this file.
-# The quality gate is `kizz build fix+ci`.
+# The advisory and dependency policy tasks in mkultra.md use this file.
+# The quality gate is `mku build fix+ci`.
 #
-# Workspace license policy: every kizz crate is AGPL-3.0-only.
+# Workspace license policy: every MKUltra crate is AGPL-3.0-only.
 #
 # Third-party dependencies must be in the `allow` list below.
 
@@ -35,11 +35,11 @@ allow = [
     # Unicode data (used by ICU-based crates pulled in transitively)
     "Unicode-3.0",
     # ISC: aws-lc-rs and aws-lc-sys (the TLS cryptography of rustls in the HTTP
-    # fetcher of kizz-fetch-net), rustls-webpki and untrusted. ring ("Apache-2.0
+    # fetcher of mkultra-fetch-net), rustls-webpki and untrusted. ring ("Apache-2.0
     # AND ISC") is lock-only: in Cargo.lock through a weak dependency feature of
     # rustls-webpki, never built.
     "ISC",
-    # First-party: every kizz crate
+    # First-party: every MKUltra crate
     "AGPL-3.0-only",
 ]
 # Permit dependencies that do not declare a license. Every dependency in

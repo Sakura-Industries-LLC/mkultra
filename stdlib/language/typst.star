@@ -16,7 +16,7 @@ helpers default to `expect=[0]` and `stream=True`.
 
 Example:
     ```starlark
-    load("github://Sakura-Industries-LLC/kizz//stdlib/language/typst.star?ref=<tag>", "TYPST_PACKAGES", "typst_compile")
+    load("github://Sakura-Industries-LLC/mkultra//stdlib/language/typst.star?ref=<tag>", "TYPST_PACKAGES", "typst_compile")
 
     env.inherit("PATH", "HOME", "XDG_CACHE_HOME")
     typst_compile("main.typ", "_book/main.pdf", network=TYPST_PACKAGES)

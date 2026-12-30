@@ -18,9 +18,9 @@
   node-box(
     "1. Brief lock & clone",
     body: [
-      Takes `kizz.lock` briefly to snapshot `<cache>/db` into `<cache>/clones/<id>/` via reflink, hard-link, or copy.
+      Takes `mkultra.lock` briefly to snapshot `<cache>/db` into `<cache>/clones/<id>/` via reflink, hard-link, or copy.
       #v(3pt)
-      Releases `kizz.lock`.
+      Releases `mkultra.lock`.
     ],
     fill: blue-fill,
     stroke-color: blue-stroke,
@@ -60,7 +60,7 @@
   node-box(
     "3. Brief lock & merge",
     body: [
-      Re-acquires `kizz.lock` on exit.
+      Re-acquires `mkultra.lock` on exit.
       #v(3pt)
       Replays clone journal into canonical `<cache>/db` (newest UUIDv7 stamp wins) and deletes the clone.
     ],

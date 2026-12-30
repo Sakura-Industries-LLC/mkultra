@@ -8,7 +8,7 @@
 arguments, and `ssh_agent_args()` returns the arguments that hand the caller's
 SSH agent to the container.
 
-A container runtime talks to its own service or user namespace, which kizz
+A container runtime talks to its own service or user namespace, which MKUltra
 cannot trace into, so a step that starts a container usually passes
 `untraced=True`, and its task is `cache=never` or the build inside the
 container is cached on its own.
@@ -20,7 +20,7 @@ Callers remain in control of the task environment (`env.inherit()` /
 
 Example:
     ```starlark
-    load("github://Sakura-Industries-LLC/kizz//stdlib/tool/container.star?ref=<tag>", "container_run")
+    load("github://Sakura-Industries-LLC/mkultra//stdlib/tool/container.star?ref=<tag>", "container_run")
 
     env.inherit("PATH", "HOME", "XDG_RUNTIME_DIR")
     container_run(
@@ -63,7 +63,7 @@ def container_run(
         runtime: Container runtime executable, such as `"podman"` or
             `"docker"`. Defaults to `"podman"`.
         hostname: Optional host name of the container. A fixed name keeps
-            tools that record the host name, such as a kizz cache, stable
+            tools that record the host name, such as an MKUltra cache, stable
             across containers. Defaults to `None`.
         workdir: Optional working directory inside the container. Defaults to
             `None` (the image's own).

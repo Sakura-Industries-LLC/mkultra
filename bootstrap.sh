@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Build kizz with Cargo, then use it to install the tools pinned in mise.toml.
+# Build MKUltra with Cargo, then use it to install the tools pinned in mise.toml.
 # Requires the Rust version in Cargo.toml, mise, Node.js and npm.
 # Cargo resolves install dependencies independently of this checkout's Cargo.lock.
 # Extra arguments go to cargo install, for example: ./bootstrap.sh --root "$HOME/.local"
@@ -23,12 +23,12 @@ for argument do
     case "$argument" in
         --root) has_root=true; next_is_root=true ;;
         --root=*) has_root=true; install_root=${argument#--root=} ;;
-        -h|--help|--list|-n|--dry-run) exec cargo install --path crates/kizz "$@" ;;
+        -h|--help|--list|-n|--dry-run) exec cargo install --path crates/mkultra "$@" ;;
         --) break ;;
     esac
 done
 if ! "$has_root"; then
     set -- --root "$install_root" "$@"
 fi
-cargo install --path crates/kizz "$@"
-exec "$install_root/bin/kizz" run install-tools
+cargo install --path crates/mkultra "$@"
+exec "$install_root/bin/mku" run install-tools

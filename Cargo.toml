@@ -1,15 +1,15 @@
 [workspace]
 members = [
-    "crates/kizz",
-    "crates/kizz-core",
-    "crates/kizz-dns",
-    "crates/kizz-fetch",
-    "crates/kizz-fetch-net",
-    "crates/kizz-resolve",
-    "crates/kizz-store",
-    "crates/kizz-threads",
-    "crates/kizz-trace",
-    "crates/kizz-trace-linux",
+    "crates/mkultra",
+    "crates/mkultra-core",
+    "crates/mkultra-dns",
+    "crates/mkultra-fetch",
+    "crates/mkultra-fetch-net",
+    "crates/mkultra-resolve",
+    "crates/mkultra-store",
+    "crates/mkultra-threads",
+    "crates/mkultra-trace",
+    "crates/mkultra-trace-linux",
 ]
 exclude = ["vendor/surrealkv"]
 resolver = "3"
@@ -67,7 +67,7 @@ unescaped_backticks = "deny"
 authors = ["Sakura Industries LLC"]
 edition = "2024"
 license = "AGPL-3.0-only"
-repository = "https://github.com/Sakura-Industries-LLC/kizz"
+repository = "https://github.com/Sakura-Industries-LLC/mkultra"
 rust-version = "1.100.0"
 
 [profile.release]

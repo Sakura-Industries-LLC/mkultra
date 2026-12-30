@@ -7,7 +7,7 @@
 #show: diagram-page.with(width: 720pt)
 
 #title-bar(
-  "How kizz checks, restores, and traces a run() step",
+  "How MKUltra checks, restores, and traces a run() step",
   subtitle: "Two-phase lookup: step key match followed by parallel validation of every previously observed path.",
 )
 

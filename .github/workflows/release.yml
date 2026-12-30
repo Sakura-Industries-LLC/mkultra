@@ -1,10 +1,10 @@
-# When a `v*` tag is pushed, use `kizz build ci` to build the executable and
+# When a `v*` tag is pushed, use `mku build ci` to build the executable and
 # documentation site, then publish the release and deploy the site.
 #
-# The tag must match the `kizz` crate version (`crates/kizz/Cargo.toml`),
+# The tag must match the `mkultra` crate version (`crates/mkultra/Cargo.toml`),
 # e.g. `v0.0.1`. Library crate versions are independent and not checked.
 #
-# Only x86_64 Linux is built: the tracer (`kizz-trace-linux`) supports no other
+# Only x86_64 Linux is built: the tracer (`mkultra-trace-linux`) supports no other
 # architecture and refuses to compile for one. It is also written against glibc
 # (its `ptrace` request type, rlimit resource type and `pthread_t`), so the
 # binary targets glibc, not musl. Built on Ubuntu 24.04, it needs glibc 2.39 or
@@ -39,7 +39,7 @@ defaults:
 
 jobs:
   check-version:
-    name: Check tag matches kizz version
+    name: Check tag matches MKUltra version
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,9 +51,9 @@ jobs:
       - name: Compare tag with crate version
         run: |
           version=$(cargo metadata --no-deps --format-version 1 \
-            | jq -r '.packages[] | select(.name == "kizz") | .version')
+            | jq -r '.packages[] | select(.name == "mkultra") | .version')
           if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match kizz version ${version}"
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match MKUltra version ${version}"
             exit 1
           fi
 
@@ -98,30 +98,30 @@ jobs:
           echo "${HOME}/.local/bin" >> "$GITHUB_PATH"
       - id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - name: Bootstrap kizz and install pinned tools
+      - name: Bootstrap MKUltra and install pinned tools
         run: |
-          ./bootstrap.sh --root "${RUNNER_TEMP}/kizz-bootstrap"
-          echo "${RUNNER_TEMP}/kizz-bootstrap/bin" >> "$GITHUB_PATH"
-      - name: Run kizz CI
+          ./bootstrap.sh --root "${RUNNER_TEMP}/mkultra-bootstrap"
+          echo "${RUNNER_TEMP}/mkultra-bootstrap/bin" >> "$GITHUB_PATH"
+      - name: Run MKUltra CI
         env:
           ZOLA_BASE_URL: ${{ steps.pages.outputs.base_url }}
-        run: kizz build ci
+        run: mku build ci
       - name: Package
         run: |
-          name="kizz-${GITHUB_REF_NAME}-${TARGET}"
+          name="mkultra-${GITHUB_REF_NAME}-${TARGET}"
           mkdir -p "${name}/branding"
-          cp target/release/kizz README.md LICENSE "${name}/"
-          cp branding/kizz-readme-banner.png "${name}/branding/"
+          cp target/release/mku README.md LICENSE "${name}/"
+          cp branding/mkultra-readme-banner-transparent.png "${name}/branding/"
           tar -czf "${name}.tar.gz" "${name}"
           sha256sum "${name}.tar.gz" > SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: kizz-${{ github.ref_name }}-${{ env.TARGET }}.tar.gz
+          subject-path: mkultra-${{ github.ref_name }}-${{ env.TARGET }}.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: |
-            kizz-${{ github.ref_name }}-${{ env.TARGET }}.tar.gz
+            mkultra-${{ github.ref_name }}-${{ env.TARGET }}.tar.gz
             SHA256SUMS
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
@@ -146,9 +146,9 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" \
             --repo "${GITHUB_REPOSITORY}" \
             --verify-tag \
-            --title "kizz ${GITHUB_REF_NAME}" \
+            --title "MKUltra ${GITHUB_REF_NAME}" \
             --generate-notes \
-            dist/kizz-* dist/SHA256SUMS
+            dist/mkultra-* dist/SHA256SUMS
 
   deploy-site:
     name: Deploy documentation site

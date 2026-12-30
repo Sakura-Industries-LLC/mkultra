@@ -4,14 +4,14 @@
 
 """Unix socket patterns for common Linux services.
 
-Kizz refuses every connection to a Unix socket softly unless the command's
+MKUltra refuses every connection to a Unix socket softly unless the command's
 `sockets` option allows it. This module returns ready-made `sockets` patterns
 for Linux services that build tools commonly need: the system's name
 resolvers and the SSH agent.
 
 Example:
     ```starlark
-    load("github://Sakura-Industries-LLC/kizz//stdlib/os/linux.star?ref=<tag>", "ssh_agent_sockets")
+    load("github://Sakura-Industries-LLC/mkultra//stdlib/os/linux.star?ref=<tag>", "ssh_agent_sockets")
 
     env.inherit("PATH", "HOME", "SSH_AUTH_SOCK")
     run("git", "ls-remote", "git@example.com:repo.git", network=True, sockets=ssh_agent_sockets(), expect=[0])
@@ -57,14 +57,14 @@ def resolver_sockets():
     uses, and the socket of `nscd` (`/run/nscd/socket`), each also under
     `/var/run`.
 
-    Under the default `sockets=False`, kizz refuses these sockets like any
+    Under the default `sockets=False`, MKUltra refuses these sockets like any
     other Unix socket, so glibc falls back to `/etc/hosts` and plain DNS, which
-    kizz intercepts and records. Allowing them lets the command's lookups
-    bypass kizz's DNS interception: under a list of `network` rules, the
-    command's connections are still checked, through kizz's warm name cache;
+    MKUltra intercepts and records. Allowing them lets the command's lookups
+    bypass MKUltra's DNS interception: under a list of `network` rules, the
+    command's connections are still checked, through MKUltra's warm name cache;
     under `network=True`, those lookups are not recorded.
 
-    Kizz matches patterns against the resolved socket path, so where
+    MKUltra matches patterns against the resolved socket path, so where
     `/var/run` is a link to `/run`, the `/run` patterns match both spellings.
 
     Returns:
@@ -82,7 +82,7 @@ def ssh_agent_sockets():
     empty value is left out, because a `sockets` pattern must be absolute;
     the list then holds the usual places alone.
 
-    Kizz matches the value as written against the socket path that it
+    MKUltra matches the value as written against the socket path that it
     resolves, with every symbolic link and `..` resolved. So the value allows
     the agent only when it already names the socket's resolved path. When
     `SSH_AUTH_SOCK` is a symbolic link, passes through one, or holds `..`,

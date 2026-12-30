@@ -1,4 +1,4 @@
-# Kizz architecture and version 1 plan
+# MKUltra architecture and version 1 plan
 
 License: AGPL-3.0-only, except the Starlark standard library under `stdlib/`, which is Apache-2.0.
 Status: working plan for the first version, revised on 2026-10-23 from the original outline,
@@ -6,36 +6,36 @@ amended on 2026-11-25 with [network assets](#network-assets),
 on 2026-12-13 with the [network policy of commands](#network-policy-of-commands),
 and on 2026-12-14 with [cache clones](#cache-clones).
 
-This plan turns the original outline into a design for the first version of kizz.
+This plan turns the original outline into a design for the first version of MKUltra.
 It records every decision made so far and fills in the remaining design.
 Anything marked *Proposed* has not been decided yet;
 [Open questions](#open-questions) lists each of those items with the phase that needs the answer.
 
 ## Glossary
 
-* `kizz.md`: a Markdown file named exactly `kizz.md`.
-  These are the only files kizz reads to find work.
+* `mkultra.md`: a Markdown file named exactly `mkultra.md`.
+  These are the only files MKUltra reads to find work.
 * Target: a name given on the command line, such as `ci` or `check`.
-* Task: a Starlark code block in a `kizz.md`, tagged with one or more targets, a name, or both.
+* Task: a Starlark code block in a `mkultra.md`, tagged with one or more targets, a name, or both.
   Each task is a small program.
 * Task option: a `key=value` word in a task block's info string, such as `name=lint` or `cache=never`.
 * Step: one command that a task runs with `run()`.
-  Steps are what kizz traces and caches.
+  Steps are what MKUltra traces and caches.
 * Observation: one path a step touched, how it touched it, and the path's state when the step finished.
-* Caller environment: the environment kizz itself was started with.
+* Caller environment: the environment MKUltra itself was started with.
 * Task environment: the environment a task builds explicitly and passes to the commands it runs.
-* Source: a file, or a tree of files, that kizz itself reads over the network, named by a URL.
+* Source: a file, or a tree of files, that MKUltra itself reads over the network, named by a URL.
   Remote modules and `fetch()` read sources.
 * Canonical URL: a source's URL without its fragment, normalized; it identifies the source in the cache.
-* Fetch store: the part of the cache that holds what kizz fetched: source records, destination records and content files.
+* Fetch store: the part of the cache that holds what MKUltra fetched: source records, destination records and content files.
 * Mirror: a directory that a `fetch()` of a tree keeps equal to the upstream tree, after its filter.
 * Destination record: the cache's record of a mirror that is not vendored: its source, the files it wrote with their hashes,
   and the directories it created.
 * Vendored tree: a mirror that the project commits,
-  whose record is the `.kizz.vendor` file in its root instead of a destination record.
+  whose record is the `.mkultra.vendor` file in its root instead of a destination record.
 * Canonical database: the database in `<cache>/db/`, which holds what every run has merged.
 * Clone: a private copy of the canonical database in `<cache>/clones/<uuid>/`,
-  which one `kizz build` or `kizz run` builds against and merges back when it ends; see [Cache clones](#cache-clones).
+  which one `mku build` or `mku run` builds against and merges back when it ends; see [Cache clones](#cache-clones).
 * Journal: the keys that a clone wrote or deleted, which the clone records in its own database with each commit.
 * Stamp: a UUIDv7 that every stored value outside `meta/` carries, of when it was written;
   the merge keeps the value with the newest stamp.
@@ -46,57 +46,57 @@ These decisions came out of the review of the original outline.
 
 | Topic | Decision |
 | --- | --- |
-| Name | `kizz` everywhere: the binary, `kizz.md` files, the cache directory, and `KIZZ_CACHE_DIR`. |
-| First version | The core builder, with `kizz execute` to observe any command and `kizz run` to run one task. Container image building comes later, as an extension of the core. |
+| Name | MKUltra: the binary `mku`, `mkultra.md` files, the `mkultra` cache directory, and `MKULTRA_CACHE_DIR`. |
+| First version | The core builder, with `mku execute` to observe any command and `mku run` to run one task. Container image building comes later, as an extension of the core. |
 | Platforms | Linux only. The one concession is a clean module boundary, so the core logic does not depend on how commands are run or traced. |
 | Build daemons | Not supported. Their work cannot be traced; builds that need them should use another tool. |
 | Unknown inputs | A step with no record has never run, so it runs. |
-| Task programs | Tasks are small Starlark programs. Kizz does not run plain lists of commands. |
-| Exit codes | A task program decides whether an exit code fails its task and under which conditions. A non-zero code never fails anything by itself; sometimes a negative result is the one you want, and sometimes the code does not matter. A non-zero code that the task program neither expects nor checks gets a loud warning, and `kizz build --fail-unchecked` makes it fail the task. |
+| Task programs | Tasks are small Starlark programs. MKUltra does not run plain lists of commands. |
+| Exit codes | A task program decides whether an exit code fails its task and under which conditions. A non-zero code never fails anything by itself; sometimes a negative result is the one you want, and sometimes the code does not matter. A non-zero code that the task program neither expects nor checks gets a loud warning, and `mku build --fail-unchecked` makes it fail the task. |
 | Captured output | Output can be captured as separate standard output and standard error, or interleaved. Output that is captured and then passed to another step (not piped) becomes a dependency of that step. |
 | Cached results | The exit status and captured output of each step are cached and replayed to the task program on a hit. |
 | Environment | Each task starts with an empty environment. Task programs read the caller environment and named `.env` files with defaults, inject variables into the environment of later commands, and clear it. The environment is a tracked input, and tasks are explicit about every variable their commands see. |
 | Shared code | Task programs call functions, so common build sequences are shared and parameterized. |
 | Files and data | Task programs read and write files, including structured JSON reads and writes, and those accesses are tracked. |
-| Cache location | One common cache in the user's standard cache directory (`~/.cache/kizz`), stored in a key-value database. An environment variable overrides the location. |
+| Cache location | One common cache in the user's standard cache directory (`~/.cache/mkultra`), stored in a key-value database. An environment variable overrides the location. |
 | Cache scope | Builds started anywhere share the cache. Building deep in a tree and then several directories higher reuses the results already built below. The cache belongs to one machine and user: it is not portable between builders. |
 | Database | SurrealKV. |
 | Record encoding | CBOR, which suits binary data such as hashes and captured output, encoded with the `minicbor` library. |
 | Lock file | Two builds never hold the cache lock together: the first wins and the other waits. The waiting build is told who and what it is waiting for. The lock cleans itself up when a build stops, even if the build does not stop cleanly. Since [cache clones](#cache-clones) a build or a run holds it only to clone the database and to merge back, so builds no longer wait for each other's whole run. |
-| No git | No git for discovery or build identity, and no idea of a repository there. A build starts in the current directory and collects every `kizz.md` below it. Git is one fetch transport, needed only by builds that use `git+` URLs. |
-| Ignored `kizz.md` | Discovery uses every `kizz.md`, including ones git ignores. The helper warning for those files is deferred; see the answers below. |
-| Other Markdown | Only `kizz.md` files are read. Every other Markdown file is documentation. |
-| Dependency management | No dependency resolution. Remote modules and fetched files are explicit network inputs that a task program declares by URL, and kizz fetches exactly what is named, without resolving versions or transitive dependencies. The other inputs users manage are environment variables, which cannot be handled automatically. |
+| No git | No git for discovery or build identity, and no idea of a repository there. A build starts in the current directory and collects every `mkultra.md` below it. Git is one fetch transport, needed only by builds that use `git+` URLs. |
+| Ignored `mkultra.md` | Discovery uses every `mkultra.md`, including ones git ignores. The helper warning for those files is deferred; see the answers below. |
+| Other Markdown | Only `mkultra.md` files are read. Every other Markdown file is documentation. |
+| Dependency management | No dependency resolution. Remote modules and fetched files are explicit network inputs that a task program declares by URL, and MKUltra fetches exactly what is named, without resolving versions or transitive dependencies. The other inputs users manage are environment variables, which cannot be handled automatically. |
 | Task program in the key | The task's Starlark source is part of every step key, because it decides which commands run and in what order. Editing it re-runs the task's commands. |
-| No sandbox | Task programs do I/O and run any command. Paths such as `../../../../common-file.txt` are allowed and are never treated as security violations. Users who want isolation run kizz in a container. The one restriction, decided on 2026-12-13, is the [network policy of commands](#network-policy-of-commands): the IPv4 and IPv6 network access of a traced command is denied unless its `network` argument allows it. |
+| No sandbox | Task programs do I/O and run any command. Paths such as `../../../../common-file.txt` are allowed and are never treated as security violations. Users who want isolation run MKUltra in a container. The one restriction, decided on 2026-12-13, is the [network policy of commands](#network-policy-of-commands): the IPv4 and IPv6 network access of a traced command is denied unless its `network` argument allows it. |
 | Missing files | A lookup that finds nothing (`ENOENT`) is a dependency, both so builds stay correct and so unexpected configuration-file lookups are visible. |
 | Directory listings | Directory listings are dependencies, including the order in which the file system returns the entries. |
-| Explanations | Kizz says exactly why it ran each command and which things changed. |
+| Explanations | MKUltra says exactly why it ran each command and which things changed. |
 | Hermeticity | Not a goal. The goal is fast, cacheable, reliable builds without hand-written dependency lists, which nobody can maintain accurately. |
-| Untrackable behavior | Assumed absent. A user who knows a command breaks that assumption marks it to run on every build. Its dependencies are still tracked, and if it changes nothing other steps depend on, the cost is time, not a broken cache. A system call that the tracer does not know makes the result not cached unless `kizz build --cache-unknown-syscalls` is given, and kizz warns about it either way. Connections to the network and to Unix sockets are recorded. Since the decision of 2026-12-13, the IPv4 and IPv6 network access of a traced command is governed by its `network` argument, as [Network policy of commands](#network-policy-of-commands) says: by default it is denied, the build stops and the denial is reported; `network = True` allows any traffic and only records it, except DNS, port 853 and the resolver sockets, which since 2026-12-16 are intercepted or refused softly in every mode; a list allows only the listed destinations. Kizz warns about Unix socket connections unless the step sets `network = True`, and that result is still cached. Since the decision of 2026-12-18, Unix sockets have a policy of their own, the `sockets` argument of `run()`, and `network` covers IPv4 and IPv6 only: a Unix socket that `sockets` does not allow is refused softly, an allowed one is recorded, there is no Unix socket warning any more, and the resolver sockets are no longer refused by a special case in builds, only by `kizz execute`. Machine and process state is recorded with each step and counts as an input only for a step that names it. Network access that kizz performs and validates itself, for remote modules and `fetch()`, is the exception: kizz checks those sources upstream, and stores and hashes what it gets. |
-| Tool awareness | None. Tool caches are tracked at file level like any other files. A tool that makes itself uncacheable is uncacheable, and kizz reports exactly why, for example that something else changed a file while the command ran, or that the build changes a command's input on every build. Users may ignore a file, glob, or regular expression, or a set of them. Users drive exceptions, not dependencies. Kizz adds exactly one exception of its own: the run directory's `.kizz.json`, which is [never a dependency](#never-a-dependency) and is not configurable. |
-| Inputs | Anything read during the build is an input. To exclude a file, stop the tool from reading it, or add an exception. Kizz itself stays oblivious. |
+| Untrackable behavior | Assumed absent. A user who knows a command breaks that assumption marks it to run on every build. Its dependencies are still tracked, and if it changes nothing other steps depend on, the cost is time, not a broken cache. A system call that the tracer does not know makes the result not cached unless `mku build --cache-unknown-syscalls` is given, and MKUltra warns about it either way. Connections to the network and to Unix sockets are recorded. Since the decision of 2026-12-13, the IPv4 and IPv6 network access of a traced command is governed by its `network` argument, as [Network policy of commands](#network-policy-of-commands) says: by default it is denied, the build stops and the denial is reported; `network = True` allows any traffic and only records it, except DNS, port 853 and the resolver sockets, which since 2026-12-16 are intercepted or refused softly in every mode; a list allows only the listed destinations. MKUltra warns about Unix socket connections unless the step sets `network = True`, and that result is still cached. Since the decision of 2026-12-18, Unix sockets have a policy of their own, the `sockets` argument of `run()`, and `network` covers IPv4 and IPv6 only: a Unix socket that `sockets` does not allow is refused softly, an allowed one is recorded, there is no Unix socket warning any more, and the resolver sockets are no longer refused by a special case in builds, only by `mku execute`. Machine and process state is recorded with each step and counts as an input only for a step that names it. Network access that MKUltra performs and validates itself, for remote modules and `fetch()`, is the exception: MKUltra checks those sources upstream, and stores and hashes what it gets. |
+| Tool awareness | None. Tool caches are tracked at file level like any other files. A tool that makes itself uncacheable is uncacheable, and MKUltra reports exactly why, for example that something else changed a file while the command ran, or that the build changes a command's input on every build. Users may ignore a file, glob, or regular expression, or a set of them. Users drive exceptions, not dependencies. MKUltra adds exactly one exception of its own: the run directory's `.mkultra.json`, which is [never a dependency](#never-a-dependency) and is not configurable. |
+| Inputs | Anything read during the build is an input. To exclude a file, stop the tool from reading it, or add an exception. MKUltra itself stays oblivious. |
 | Change detection | Different size: changed. Same size and same metadata: unchanged. Same size but different metadata: maybe changed, so compare hashes. A different type, permission bits or owner is always a change, whatever the content. A command run with `timestamps = True` also counts a different timestamp as a change. |
-| Hashing | Only files that are read are hashed. For any other file, such as one that was only checked, kizz records that it was touched and its metadata only. |
+| Hashing | Only files that are read are hashed. For any other file, such as one that was only checked, MKUltra records that it was touched and its metadata only. |
 | `/proc` and `/sys` | Reads are recorded, so it is known they happened, but they do not invalidate the cache. A command option lists specific `/proc` or `/sys` files whose reads do invalidate, so the user decides whether they are meaningful. |
 | Concurrency | Concurrent caches, and ripgrep-style concurrent scanning wherever possible to find files, dependencies and so on. |
-| Execution order | Sequential until everything works. `kizz build` has an option for it: `--sequential` is the default, and `--parallel` is an error until parallel execution is implemented. |
+| Execution order | Sequential until everything works. `mku build` has an option for it: `--sequential` is the default, and `--parallel` is an error until parallel execution is implemented. |
 | Language | Rust, not Go. |
-| Command line and output | The same libraries as the cbork CLI. One command, `kizz`, with subcommands; possible future subcommands are stubbed. |
+| Command line and output | The same libraries as the cbork CLI. One command, `mku`, with subcommands; possible future subcommands are stubbed. |
 | Quality gates | Clippy and the other Rust lints copied from cbork, plus Markdown linting and spell checking. |
-| Build tooling | Cargo bootstraps kizz. The tasks in `kizz.md` define its self-hosted build. `kizz build fix+ci` is the quality gate. |
+| Build tooling | Cargo bootstraps MKUltra. The tasks in `mkultra.md` define its self-hosted build. `mku build fix+ci` is the quality gate. |
 | Spelling dictionary | Subagents only append words to the dictionary. The CI recipe sorts it and removes duplicates, so appends from several agents never conflict. |
 
 The open questions of earlier drafts were answered as follows:
 
 | Topic | Decision |
 | --- | --- |
-| Build without a target | `kizz build` with no target is an error that lists the available targets. |
+| Build without a target | `mku build` with no target is an error that lists the available targets. |
 | Exit status | 0 on success, 1 when a task fails, 2 for usage or configuration errors, and 130 when interrupted. |
-| `Cargo.lock` | Committed, unlike in cbork, because kizz is a binary. |
-| Untagged blocks | A `starlark` block with neither targets nor a name in a `kizz.md` gets a warning, not an error. |
-| Symbolic links | Discovery follows symbolic links to directories. A link that would make it recurse is skipped with a warning, and a `kizz.md` reached through several paths runs once, under the first path in sorted order. |
-| Git ignore rules | Not consulted for now. Discovery finds every `kizz.md` and uses it. |
+| `Cargo.lock` | Committed, unlike in cbork, because MKUltra is a binary. |
+| Untagged blocks | A `starlark` block with neither targets nor a name in a `mkultra.md` gets a warning, not an error. |
+| Symbolic links | Discovery follows symbolic links to directories. A link that would make it recurse is skipped with a warning, and a `mkultra.md` reached through several paths runs once, under the first path in sorted order. |
+| Git ignore rules | Not consulted for now. Discovery finds every `mkultra.md` and uses it. |
 | Target names | Letters, digits, `_`, `.` and `-`; task names use the same characters. |
 | Dotenv files | No `${VAR}` expansion. The URL fragment of a remote `load()` differs: its options are runtime options of the caller, like a command-line flag, and never change a cache identity. |
 | Writes from task programs | Only when the content differs. |
@@ -106,52 +106,52 @@ The open questions of earlier drafts were answered as follows:
 | Directory entry names | Kept for listed directories with up to 1,000 entries, for explanations. |
 | Environment values | Explanations name changed variables; values appear only with `--verbose`. |
 | Self-inflicted re-runs | A step that re-runs in consecutive builds for the same self-inflicted reason gets a loud warning. A command that rewrites a file it read no longer makes itself uncacheable, so the warning arises for an input that the build itself changes every time, such as one written by a step that runs in every build. |
-| Self-written inputs | Self-modification is not a problem: a command may read a file and write it. If the file's content (its hash) changed, kizz records the new state and the step runs again in another pass; if the bytes are the same, nothing changed and no pass follows. Content decides, never an open for writing or a touched timestamp. A file that something other than the command changed while it ran is a race, and the result stays uncacheable. |
+| Self-written inputs | Self-modification is not a problem: a command may read a file and write it. If the file's content (its hash) changed, MKUltra records the new state and the step runs again in another pass; if the bytes are the same, nothing changed and no pass follows. Content decides, never an open for writing or a touched timestamp. A file that something other than the command changed while it ran is a race, and the result stays uncacheable. |
 | Default order | Parent directories before subdirectories; the learned order overrides it. |
-| Pass limit | A build stops when no task is unsettled, and fails early when two consecutive passes leave the same tasks unsettled. `kizz build --max-passes=N`, N at least 1, bounds the passes; the default is 10 when the order of the selected tasks is learned, and otherwise the larger of 10 and one more than the number of selected tasks. The failure says which rule stopped the build and names the tasks and paths. |
-| Failures | No fail-fast, and no `--keep-going`: a build tries every task. The one exception, decided on 2026-12-13, is a denied network call of a command, which stops the build at once, as [Network policy of commands](#network-policy-of-commands) says. Kizz cannot tell whether a failed task failed because something it looked for was missing (`ENOENT`) or for another reason, so when a path a failed task looked for appears, the task runs again, because that path is no longer missing. When a pass runs nothing and failures remain, the build stops and fails. This first version of the rule will be refined later. |
+| Pass limit | A build stops when no task is unsettled, and fails early when two consecutive passes leave the same tasks unsettled. `mku build --max-passes=N`, N at least 1, bounds the passes; the default is 10 when the order of the selected tasks is learned, and otherwise the larger of 10 and one more than the number of selected tasks. The failure says which rule stopped the build and names the tasks and paths. |
+| Failures | No fail-fast, and no `--keep-going`: a build tries every task. The one exception, decided on 2026-12-13, is a denied network call of a command, which stops the build at once, as [Network policy of commands](#network-policy-of-commands) says. MKUltra cannot tell whether a failed task failed because something it looked for was missing (`ENOENT`) or for another reason, so when a path a failed task looked for appears, the task runs again, because that path is no longer missing. When a pass runs nothing and failures remain, the build stops and fails. This first version of the rule will be refined later. |
 | Cached commands in output | Counted in the summary, and listed only with `--verbose`. |
 | Remote cache | Not wanted: a shared remote cache is more trouble than it is worth. |
-| `.kizz.json` | A project file that preloads kizz with what it would otherwise discover or infer, starting with the learned build order. The cache cannot be committed, so a CI run without one would lose the learned order and rediscover it over extra passes. The file is a hint and not configuration: an invalid file is ignored with a warning, and nothing in it can break or bound a build. Kizz reads and writes it only in the directory where kizz runs, because the directory a build starts in changes the discovered order, and that file is never a dependency of any step or task. See [Preload file](#preload-file). |
+| `.mkultra.json` | A project file that preloads MKUltra with what it would otherwise discover or infer, starting with the learned build order. The cache cannot be committed, so a CI run without one would lose the learned order and rediscover it over extra passes. The file is a hint and not configuration: an invalid file is ignored with a warning, and nothing in it can break or bound a build. MKUltra reads and writes it only in the directory where MKUltra runs, because the directory a build starts in changes the discovered order, and that file is never a dependency of any step or task. See [Preload file](#preload-file). |
 | Moving a project | Rebuilds it until output restoration exists. |
 | Container layers | Layer reuse is keyed on what each layer step read. |
-| Cache cleanup | `kizz cache clean` removes entries for files and dependencies that existed but no longer exist, without asking, because the worst case is a rebuild. `kizz cache reset --all` wipes the whole cache, and `kizz cache reset [path]` wipes everything recorded under a path or the current directory. Both resets ask for confirmation, which `--yes` skips, and refuse to run without a terminal unless `--yes` is given. There is no separate `kizz clean`. |
+| Cache cleanup | `mku cache clean` removes entries for files and dependencies that existed but no longer exist, without asking, because the worst case is a rebuild. `mku cache reset --all` wipes the whole cache, and `mku cache reset [path]` wipes everything recorded under a path or the current directory. Both resets ask for confirmation, which `--yes` skips, and refuse to run without a terminal unless `--yes` is given. There is no separate `mku clean`. |
 
 Network assets were decided on 2026-11-25, and [Network assets](#network-assets) describes them.
 Quoted sentences are the user's own words.
 
 | Topic | Decision |
 | --- | --- |
-| Fetch crates | The tracer's pattern again: `kizz-fetch` is the interface and has no network dependency; `kizz-fetch-net` holds the real fetchers, and only the binary depends on it and registers them; `kizz-core` depends on `kizz-fetch` only, and its tests use the fake fetcher of `kizz-fetch`. |
+| Fetch crates | The tracer's pattern again: `mkultra-fetch` is the interface and has no network dependency; `mkultra-fetch-net` holds the real fetchers, and only the binary depends on it and registers them; `mkultra-core` depends on `mkultra-fetch` only, and its tests use the fake fetcher of `mkultra-fetch`. |
 | Fetcher contract | Two operations: `resolve`, the cheap check against the previous validator, which answers "unchanged" or a new validator and revision, and `get`, which streams one file to a sink. A tree also lists its entries. A fetcher is stateless and decides no policy: the caller supplies the previous validator, and the store keeps the bytes. |
 | Schemes | `https` and `http`; `github`, for single files through the GitHub API; `git+https`, `git+ssh` and `git+file`, with `git` as an alias of `git+https`; and `s3`. A registry fixed at compile time maps each scheme to its fetcher, and an unknown scheme is an error that lists the supported ones. |
 | URL grammar | `//` separates a repository from the path inside it. `?ref=` names a branch, a tag or a full commit ID, and `github` and `git+` URLs require it: there is no implicit default branch. A short name resolves as a tag first, then as a branch. |
 | Trees | A `git+` or `s3` source whose path ends in `/` is a tree, and any other `git+` or `s3` source is one file. An `https` or `http` URL is always one file, whatever its path ends with. Asking for a file where upstream has a tree, or the reverse, is an error that says to add or remove the `/`. |
 | Immutable sources | A `ref` that is a full commit ID, and a `fetch()` with `sha256=`. Once stored, they are never checked again. Everything else, tags included, is mutable. |
-| Canonical URL | The URL without its fragment, with the scheme and host lower-cased and `git://` rewritten to `git+https://`, is a source's cache identity. Credentials are never part of an identity. For `git+ssh` the user name is part of the address, not a credential (`git+ssh://git@host/org/repo.git` and `git+ssh://host/org/repo.git` log in as different users and are different sources), so the canonical URL keeps the user name and never holds a password. For every other scheme (`https`, `http`, `git+https`, `git`, `git+file`, `github`, `s3`) the canonical URL holds no userinfo at all, neither user name nor password, because either can be a token. The fetcher still connects with the URL as written. Wherever kizz prints a URL or stores one for display, a password is redacted, and for the schemes other than `git+ssh` the whole userinfo is redacted. The fragment is never sent anywhere. |
+| Canonical URL | The URL without its fragment, with the scheme and host lower-cased and `git://` rewritten to `git+https://`, is a source's cache identity. Credentials are never part of an identity. For `git+ssh` the user name is part of the address, not a credential (`git+ssh://git@host/org/repo.git` and `git+ssh://host/org/repo.git` log in as different users and are different sources), so the canonical URL keeps the user name and never holds a password. For every other scheme (`https`, `http`, `git+https`, `git`, `git+file`, `github`, `s3`) the canonical URL holds no userinfo at all, neither user name nor password, because either can be a token. The fetcher still connects with the URL as written. Wherever MKUltra prints a URL or stores one for display, a password is redacted, and for the schemes other than `git+ssh` the whole userinfo is redacted. The fragment is never sent anywhere. |
 | Fetch store | "Fetch and load cache in the cache like everything else. That way if multiple runs pull the same file, it's pulled once and reused everywhere, as long as it's the exact same URL/tag/etc. If it changes, it changes once and then is used everywhere." The fetch store shares the cache's lock and identity, so it cannot be seeded from another machine, and `--offline` works only where the content was fetched before. |
-| Once per build | The first use of a mutable source in a kizz process checks upstream, and every later use in that process reuses the result. One build sees one snapshot of each source, and the files taken from one repository and `ref` in a build come from one commit. |
-| `ttl` | An argument in the script only: an integer of 0 or more seconds, by default 0. A source checked successfully at most `ttl` seconds ago is not checked again. Kizz has no TTL option or environment variable of its own. |
+| Once per build | The first use of a mutable source in an MKUltra process checks upstream, and every later use in that process reuses the result. One build sees one snapshot of each source, and the files taken from one repository and `ref` in a build come from one commit. |
+| `ttl` | An argument in the script only: an integer of 0 or more seconds, by default 0. A source checked successfully at most `ttl` seconds ago is not checked again. MKUltra has no TTL option or environment variable of its own. |
 | `on_failure` | `"fail"`, the default, `"warn"` or `"reuse"`: "their build, their policy". It applies only when the store holds a copy and upstream gave no answer. A definite answer, such as not found, always fails the task. |
 | Remote `load()` | A `load` target with a scheme is a remote module, fetched through the fetch store before the program runs. Its canonical URL and source are part of the task program hash, as a local module's path and source are. Relative loads inside it resolve against its own location. |
-| Fragment options | The URL fragment of a remote `load()` carries `ttl` and `on_failure`, with `${VAR}` and `${VAR:-default}` expanded from the caller environment, "like any other env var kizz recognizes". "load fragments don't impact the cache, they are runtime options, like `--offline` is; changing the URL outside the fragment affects the cache." Expansion exists in that fragment and nowhere else. |
+| Fragment options | The URL fragment of a remote `load()` carries `ttl` and `on_failure`, with `${VAR}` and `${VAR:-default}` expanded from the caller environment, "like any other env var MKUltra recognizes". "load fragments don't impact the cache, they are runtime options, like `--offline` is; changing the URL outside the fragment affects the cache." Expansion exists in that fragment and nowhere else. |
 | `fetch()` | "For fetch it should be told where to store it. The cache then can track that as an output. This doesn't need any strace." `fetch()` writes through the machinery of `fs.write`, is not a step, and is not traced. |
 | Mirroring | "The only place a set of files works is s3 or git, where you could say get the whole tree under this path, and put it HERE." "Tree fetch SHOULD mirror the upstream. We should discourage pollution by mixing extra files with tree fetched ones." "If mirroring would delete an UNTRACKED file that didn't come from the fetch, we should immediately stop and complain so the user can fix it." |
-| Vendoring | `vendor=True` keeps a committed mirror, with `.kizz.vendor` in its root: "a list of all files which should be in this vendored tree now, synced with the last vendor operation", with one SHA-256 hash per file. The file is the mirror's record, in place of the cache's. |
-| `--offline` | On `kizz build` and `kizz run` only: kizz checks no source upstream and uses what the store holds. "--offline doesn't mean block any commands that do network from doing network access." Without a stored copy, an existing destination is used read-only and nothing is recorded: with `sha256=` it is checked against the hash, a match used with no warning and a mismatch failing with both hashes; otherwise it is used unverified, with a warning. |
-| Reset and mirrors | "If they cache-reset which would leave dangling mirrored files they should opt in and say yes leave dangling mirrored files": `kizz cache reset` asks, or takes `--remove-mirrors` or `--keep-mirrors`. "`--yes` is opt in no prompting, you get what you asked for." It is the one case in which a cache command changes project files. |
+| Vendoring | `vendor=True` keeps a committed mirror, with `.mkultra.vendor` in its root: "a list of all files which should be in this vendored tree now, synced with the last vendor operation", with one SHA-256 hash per file. The file is the mirror's record, in place of the cache's. |
+| `--offline` | On `mku build` and `mku run` only: MKUltra checks no source upstream and uses what the store holds. "--offline doesn't mean block any commands that do network from doing network access." Without a stored copy, an existing destination is used read-only and nothing is recorded: with `sha256=` it is checked against the hash, a match used with no warning and a mismatch failing with both hashes; otherwise it is used unverified, with a warning. |
+| Reset and mirrors | "If they cache-reset which would leave dangling mirrored files they should opt in and say yes leave dangling mirrored files": `mku cache reset` asks, or takes `--remove-mirrors` or `--keep-mirrors`. "`--yes` is opt in no prompting, you get what you asked for." It is the one case in which a cache command changes project files. |
 | Credentials and transport | Ambient, from the caller environment, and never stored, printed or part of an identity: GitHub tokens, static AWS keys, the `git` binary with the caller's ssh agent and credential helpers, the system trust store, and the usual proxy variables. No AWS profiles, SSO, instance roles or assumed roles. |
-| Explanations | Each task's fetches are recorded with the task, with how kizz decided each, and `kizz why` and the report of `kizz run --output` show them. A changed remote module gets a loud notice. |
+| Explanations | Each task's fetches are recorded with the task, with how MKUltra decided each, and `mku why` and the report of `mku run --output` show them. A changed remote module gets a loud notice. |
 
 The output of a build was decided on 2026-12-01, and [Output of a build](#output-of-a-build) describes it.
 
 | Topic | Decision |
 | --- | --- |
-| Build output | Printed success pollutes the context of an AI agent that reads the build, so `kizz build` prints like a normal build tool: one line for each task that ran, with its steps under it, one line that counts the fully cached tasks, failures and warnings held and printed once when the build ends, and one stable final line. A build shows no live command output, and `stream = True` is live under `kizz run` only. This replaces one line per command with a one-line reason, failures printed when they happen, and warnings repeated in the summary. |
-| Statuses | Each line that ran shows a status from one fixed, documented vocabulary; `--explain` and `kizz why` keep the full reasons. |
+| Build output | Printed success pollutes the context of an AI agent that reads the build, so `mku build` prints like a normal build tool: one line for each task that ran, with its steps under it, one line that counts the fully cached tasks, failures and warnings held and printed once when the build ends, and one stable final line. A build shows no live command output, and `stream = True` is live under `mku run` only. This replaces one line per command with a one-line reason, failures printed when they happen, and warnings repeated in the summary. |
+| Statuses | Each line that ran shows a status from one fixed, documented vocabulary; `--explain` and `mku why` keep the full reasons. |
 | `print()` | Held: shown under `--verbose` and with a failing task's block. `print(..., debug=True)` prints at once, on standard error, with the task, the location and the pass. |
 | Terminal | Color, a live status line and the banner only when standard output is a terminal. |
-| Machine format | `kizz build --json` and `--output=<file>` write documented JSON Lines records. |
+| Machine format | `mku build --json` and `--output=<file>` write documented JSON Lines records. |
 
 Access kinds in explanations were decided on 2026-12-03,
 and [Access kinds of a changed input](#access-kinds-of-a-changed-input) describes them.
@@ -161,18 +161,18 @@ which the tool cannot decide.
 
 | Topic | Decision |
 | --- | --- |
-| Access kinds | Every changed path in an explanation names how the command used it first, from a fixed vocabulary (`read`, `exec`, `list`, `xattr`, `probe`, `missing`, `write`, and `unknown` when no kind is recorded), then the concrete change, field by field where kizz compared fields. |
-| Exclusion | Kizz never decides whether excluding a path is safe. It shows what the command did with the path, and the reference has a table of what each kind means for excluding it. |
-| Everywhere | The kinds appear in `kizz why`, `--explain`, the `--verbose` detail, the one-line reason of `kizz run`, the status counts, and the records of `kizz build --json` and `kizz run --output`. |
+| Access kinds | Every changed path in an explanation names how the command used it first, from a fixed vocabulary (`read`, `exec`, `list`, `xattr`, `probe`, `missing`, `write`, and `unknown` when no kind is recorded), then the concrete change, field by field where MKUltra compared fields. |
+| Exclusion | MKUltra never decides whether excluding a path is safe. It shows what the command did with the path, and the reference has a table of what each kind means for excluding it. |
+| Everywhere | The kinds appear in `mku why`, `--explain`, the `--verbose` detail, the one-line reason of `mku run`, the status counts, and the records of `mku build --json` and `mku run --output`. |
 
 Interactive tasks were decided on 2026-12-04, and [Interactive tasks](#interactive-tasks) describes them.
-The user asked: "`kizz run` needs an interactive mode so on a runnable target we can add interactive=true
-and kizz wont capture stdinput and streams output. ... you can only use \"interactive\" on targets that have no groups,
+The user asked: "`mku run` needs an interactive mode so on a runnable target we can add interactive=true
+and MKUltra wont capture stdinput and streams output. ... you can only use \"interactive\" on targets that have no groups,
 (they cant run in a build and be interactive)."
 And: "the task should be marked interactive, and run should also mark interactive runs.
 It should be an error if run sets interactive=true but the target isnt marked interactive.
 And it should be an error if the target is interactive
-but also part of a kizz build group. kizz list should show you the runnable tasks and that they are interactive or not."
+but also part of a mku build group. mku list should show you the runnable tasks and that they are interactive or not."
 On the terminal check: "it should immediately fail at the task level if it cant be interactive (no stdin, etc)".
 Later the same day: "oh, to be clear, interactive should DISABLE the tracer and caching for a task altogether."
 And: "run(interactive=true) means the run has control of stdin,
@@ -183,27 +183,27 @@ and ALL run's within it are not tracked or cached."
 | --- | --- |
 | Task option | `interactive=true` marks a task interactive. It requires `name=` and no targets; otherwise it is a configuration error, exit status 2, that names the file and the line. It accepts only `true`. An interactive task is never part of a build. |
 | Command mark | `run(..., interactive=True)` marks one command: it has the terminal as its standard input, output and error. In a task not marked interactive it fails the task and names the call. In an interactive task, an unmarked `run()` has `/dev/null` or the text of `stdin=` as its standard input and is captured as usual. |
-| The terminal | An interactive command has kizz's standard input, output and error, and kizz captures nothing of it. It stays in kizz's process group and session, so it is in the terminal's foreground group when kizz is; kizz never calls `tcsetpgrp`. Signals reach it as they reach the program of `kizz execute`, whose machinery it reuses. |
-| Tracing and caching | Every command of an interactive task, marked or not, is untraced and never cached, as with `untraced=True` and `always=True`: no cache check, no record reused, also not that of an identical command earlier in the same run. It runs every time it is reached and is recorded with no observed accesses, so `kizz why` shows it as untraced because the task is interactive. The flag of a marked command stays a value of the step key. |
+| The terminal | An interactive command has MKUltra's standard input, output and error, and MKUltra captures nothing of it. It stays in MKUltra's process group and session, so it is in the terminal's foreground group when MKUltra is; MKUltra never calls `tcsetpgrp`. Signals reach it as they reach the program of `mku execute`, whose machinery it reuses. |
+| Tracing and caching | Every command of an interactive task, marked or not, is untraced and never cached, as with `untraced=True` and `always=True`: no cache check, no record reused, also not that of an identical command earlier in the same run. It runs every time it is reached and is recorded with no observed accesses, so `mku why` shows it as untraced because the task is interactive. The flag of a marked command stays a value of the step key. |
 | Result | Empty output in the shape that `capture` gives; `rc`, `signal` and `expect` work; `cached` is always `False`. |
-| Refused combinations | `stdin=` with `interactive=True` fails the task. `untraced=True` and `always=True` in an interactive task are no error and change nothing. `kizz run --quiet` and `kizz run --output` are usage errors, exit status 2, for an interactive task. |
-| Terminal check | Made once, when `kizz run` has selected an interactive task, before any of its program runs. Standard input that is not a terminal fails the task with exit status 1, whether or not the program would reach an interactive command. |
-| Signals | While an interactive command runs, kizz drops `SIGINT` and `SIGQUIT` and forwards `SIGTERM` and `SIGHUP` once; a forwarded one interrupts the run, with exit status 130, once the command has ended. Outside an interactive command, signals are handled as in any run. |
-| `kizz list` | Every task with a name ends its line with `; runnable, interactive` or `; runnable, not interactive`. |
-| Cost | The step key's context version and the store's schema version rise once, so every command runs once more after the upgrade, and a cache of an older kizz is refused. |
+| Refused combinations | `stdin=` with `interactive=True` fails the task. `untraced=True` and `always=True` in an interactive task are no error and change nothing. `mku run --quiet` and `mku run --output` are usage errors, exit status 2, for an interactive task. |
+| Terminal check | Made once, when `mku run` has selected an interactive task, before any of its program runs. Standard input that is not a terminal fails the task with exit status 1, whether or not the program would reach an interactive command. |
+| Signals | While an interactive command runs, MKUltra drops `SIGINT` and `SIGQUIT` and forwards `SIGTERM` and `SIGHUP` once; a forwarded one interrupts the run, with exit status 130, once the command has ended. Outside an interactive command, signals are handled as in any run. |
+| `mku list` | Every task with a name ends its line with `; runnable, interactive` or `; runnable, not interactive`. |
+| Cost | The step key's context version and the store's schema version rise once, so every command runs once more after the upgrade, and a cache of an older MKUltra is refused. |
 
 The network policy of commands was decided on 2026-12-13,
 and [Network policy of commands](#network-policy-of-commands) describes it.
 The user agreed the design with the orchestrator on that day and then answered its open items:
 the option and the variable that name DNS servers add to each other,
-kizz's own commands get `network = True` only where they need the network and later allow-lists,
+MKUltra's own commands get `network = True` only where they need the network and later allow-lists,
 and the UDP probe of `getaddrinfo` may use port 0.
 On 2026-12-15 the user added blocks of addresses in CIDR form to the rules, as the row "CIDR rules" says,
-made the name cache TTL aware, as the row "Name cache and activation" says, and decided that kizz is not service aware,
+made the name cache TTL aware, as the row "Name cache and activation" says, and decided that MKUltra is not service aware,
 as the row "Service knowledge" says.
-On 2026-12-16 the user agreed the design "kizz: in-process DNS interception for `run()` commands" with the orchestrator,
+On 2026-12-16 the user agreed the design "MKUltra: in-process DNS interception for `run()` commands" with the orchestrator,
 and [DNS interception](#dns-interception) describes it.
-Every DNS query of a traced command ends in an endpoint of kizz that belongs to that command, which decides, answers, records,
+Every DNS query of a traced command ends in an endpoint of MKUltra that belongs to that command, which decides, answers, records,
 and feeds the command's live allow-list.
 The rows "DNS interception", "DNS answering", "Live allow-list",
 "Resolver-bypass sockets and encrypted DNS" and "Names looked up" record it,
@@ -211,109 +211,109 @@ and each row that it contradicts is amended in place with that date.
 
 | Topic | Decision |
 | --- | --- |
-| Scope | Only commands that a task program starts with `run()` are checked; kizz's own network use, for its name lookups, `fetch()` and remote modules, is trusted and never restricted. Only IPv4 and IPv6 are governed, and Unix sockets keep their record and their warning. An untraced command is not checked, by definition, and needs no `network = True`. There is no backward compatibility: no environment variable and no warn mode, and `network = False` now blocks. Since the decision of 2026-12-18, Unix sockets are governed by `sockets`, not by `network`, and their warning is gone. |
-| Three modes | `network = False`, the default, denies every IPv4 and IPv6 network call other than DNS: the call is skipped, the command's process tree is killed at once, the whole build is cancelled and the denial is reported. Since 2026-12-16 DNS under `False` is trapped instead: every query is answered REFUSED, recorded and logged, and it no longer kills the command. A list of rules allows only the listed destinations, protocol and port aware; anything else is denied the same way. Since 2026-12-16 a list no longer adds UDP and TCP port 53 to the nameservers of `/etc/resolv.conf`: DNS interception replaces that allowance. `network = True` keeps the earlier behavior for every other call: no checks, any traffic, and connections only recorded and shown by `kizz why`. Since 2026-12-16 it is no longer "any traffic" for ports 53 and 853 and the resolver sockets: its DNS is intercepted and forwarded only to an allowed DNS server, and port 853 and the `systemd-resolved` and `nscd` sockets are refused softly. Since the decision of 2026-12-18, the resolver sockets are left to `sockets` in every `network` mode, whose default `False` refuses them softly like any other Unix socket. |
-| Rule syntax | `[PROTO:]HOST[:PORT]`, with `TCP`, `UDP` or `ANY` in any case, by default `ANY`, and port 443 by default. IPv6 needs brackets with a port. An invalid rule, a wildcard domain included, is a Starlark error with its location. A TCP rule blocks UDP to its address and the reverse; MPTCP counts as TCP, other protocols match only `ANY`, and an IPv4-mapped IPv6 address matches as IPv4. Since 2026-12-16 no DNS server needs a rule of its own, because every port 53 query is intercepted; a rule that allows an address on port 53 makes it an allowed DNS server, to which kizz may forward a query. A UDP `connect`, which sends nothing, is allowed when any rule allows its address for any protocol and its port is a port that a rule allows for that address, or 0. |
+| Scope | Only commands that a task program starts with `run()` are checked; MKUltra's own network use, for its name lookups, `fetch()` and remote modules, is trusted and never restricted. Only IPv4 and IPv6 are governed, and Unix sockets keep their record and their warning. An untraced command is not checked, by definition, and needs no `network = True`. There is no backward compatibility: no environment variable and no warn mode, and `network = False` now blocks. Since the decision of 2026-12-18, Unix sockets are governed by `sockets`, not by `network`, and their warning is gone. |
+| Three modes | `network = False`, the default, denies every IPv4 and IPv6 network call other than DNS: the call is skipped, the command's process tree is killed at once, the whole build is cancelled and the denial is reported. Since 2026-12-16 DNS under `False` is trapped instead: every query is answered REFUSED, recorded and logged, and it no longer kills the command. A list of rules allows only the listed destinations, protocol and port aware; anything else is denied the same way. Since 2026-12-16 a list no longer adds UDP and TCP port 53 to the nameservers of `/etc/resolv.conf`: DNS interception replaces that allowance. `network = True` keeps the earlier behavior for every other call: no checks, any traffic, and connections only recorded and shown by `mku why`. Since 2026-12-16 it is no longer "any traffic" for ports 53 and 853 and the resolver sockets: its DNS is intercepted and forwarded only to an allowed DNS server, and port 853 and the `systemd-resolved` and `nscd` sockets are refused softly. Since the decision of 2026-12-18, the resolver sockets are left to `sockets` in every `network` mode, whose default `False` refuses them softly like any other Unix socket. |
+| Rule syntax | `[PROTO:]HOST[:PORT]`, with `TCP`, `UDP` or `ANY` in any case, by default `ANY`, and port 443 by default. IPv6 needs brackets with a port. An invalid rule, a wildcard domain included, is a Starlark error with its location. A TCP rule blocks UDP to its address and the reverse; MPTCP counts as TCP, other protocols match only `ANY`, and an IPv4-mapped IPv6 address matches as IPv4. Since 2026-12-16 no DNS server needs a rule of its own, because every port 53 query is intercepted; a rule that allows an address on port 53 makes it an allowed DNS server, to which MKUltra may forward a query. A UDP `connect`, which sends nothing, is allowed when any rule allows its address for any protocol and its port is a port that a rule allows for that address, or 0. |
 | CIDR rules | Decided on 2026-12-15. `HOST` may be a block of addresses in CIDR form: `TCP:140.82.112.0/20:22`, `ANY:192.30.252.0/22` (port 443 by default), and IPv6 in brackets, `UDP:[2a0a:a440::/29]:443`, or bare without a port. A block matches every address in it, and an IPv4-mapped IPv6 destination matches as IPv4. A block whose host bits are set, a prefix longer than 32 or 128, a prefix on a host name, and a block of IPv4-mapped IPv6 addresses are Starlark errors; wildcard names stay rejected. The matching is in `AllowList`, and the probe rule works with blocks too; since 2026-12-16 a block that allows port 53 makes its addresses allowed DNS servers, in place of the port 53 allowance. A block is never looked up and never enters the name cache. |
 | Name cache and activation | One in-memory name cache per invocation, shared by all steps; concurrent requests for a name share the lookup in flight, and it grants nothing. The cache is TTL aware, as the user decided on 2026-12-15: a lookup gives each address with the TTL of its record, every TTL has a floor of 30 seconds, and a step that needs a name whose latest answer is older than half its TTL looks it up again. Old addresses stay valid until their own TTL has fully expired, so a step's list holds the union of all unexpired answers, which overlap. Only a step whose cache check missed warms its names or looks them up again, and an unresolved name fails that step before its command starts. The step's allow-list holds only its own rules' addresses, with their protocols and ports, and travels in its run request. Since 2026-12-16 the list is live: it is seeded at activation and only grows while its command runs, as the row "Live allow-list" says. A cache hit runs nothing: no lookup and no check. Nothing looks a name up in the background, and the cache is never stored. |
-| DNS servers | hickory-dns, on a tokio runtime on its own thread, with the system configuration, and DoT and DoH through `aws-lc-rs`, as the fetchers use it. The interface crate is `kizz-resolve`, and `kizz-dns` holds the hickory implementation, on which only the binary depends. The system resolver is always used. `--dns-server` on `kizz build` and `kizz run`, and `KIZZ_DNS_SERVERS`, add servers: the two are additive, kizz uses the union of both, and neither replaces the other. These servers serve kizz's own lookups. Since 2026-12-16 they, the nameservers of `resolv.conf`, and under a list an address that a rule allows on port 53, are the allowed DNS servers: kizz forwards a command's intercepted query to the server it asked only when that server is one of them. |
-| Enforcement | `RunRequest` carries `NetworkAccess`: `Deny`, `AllowAll`, or `Allow` with an allow-list; the matching is pure, in `kizz-trace`. Under `Deny` and `Allow` the tracer reads the socket's protocol at the call's entry; a destination that is not allowed skips the call with `EACCES`, kills the tree at once and reports the denial. After an allowed `connect` the peer must equal the approved destination, or since 2026-12-16 the endpoint of a redirect. A non-native socket call is a denial. `AllowAll` takes the earlier path for every other call; since 2026-12-16 it still redirects port 53, rewrites reply sources, and refuses port 853 and the resolver sockets softly. Since the decision of 2026-12-18, the resolver sockets are refused only when the request lists them, which only `kizz execute` does, and the request also carries a `SocketAccess` for Unix sockets, checked in every `network` mode. |
+| DNS servers | hickory-dns, on a tokio runtime on its own thread, with the system configuration, and DoT and DoH through `aws-lc-rs`, as the fetchers use it. The interface crate is `mkultra-resolve`, and `mkultra-dns` holds the hickory implementation, on which only the binary depends. The system resolver is always used. `--dns-server` on `mku build` and `mku run`, and `MKULTRA_DNS_SERVERS`, add servers: the two are additive, MKUltra uses the union of both, and neither replaces the other. These servers serve MKUltra's own lookups. Since 2026-12-16 they, the nameservers of `resolv.conf`, and under a list an address that a rule allows on port 53, are the allowed DNS servers: MKUltra forwards a command's intercepted query to the server it asked only when that server is one of them. |
+| Enforcement | `RunRequest` carries `NetworkAccess`: `Deny`, `AllowAll`, or `Allow` with an allow-list; the matching is pure, in `mkultra-trace`. Under `Deny` and `Allow` the tracer reads the socket's protocol at the call's entry; a destination that is not allowed skips the call with `EACCES`, kills the tree at once and reports the denial. After an allowed `connect` the peer must equal the approved destination, or since 2026-12-16 the endpoint of a redirect. A non-native socket call is a denial. `AllowAll` takes the earlier path for every other call; since 2026-12-16 it still redirects port 53, rewrites reply sources, and refuses port 853 and the resolver sockets softly. Since the decision of 2026-12-18, the resolver sockets are refused only when the request lists them, which only `mku execute` does, and the request also carries a `SocketAccess` for Unix sockets, checked in every `network` mode. |
 | Engine and reporting | A denial kills the command and cancels the whole build through the existing cancellation: no further step runs, the build fails, and the report names the step, the program, the protocol, the address and port, and the step's rules. A denied run stores no record. The warning for network or socket connections now concerns Unix sockets only. The observation report gains protocol and denial fields, as live data only. Since the decision of 2026-12-18, the warning for network or socket connections is removed: a Unix socket is either allowed by `sockets` or refused softly and reported. |
 | No database change | The policy is never in the step key, never stored, and in neither the step specification record nor the step record. It adds no change to the schema, connection records stay address and port, and changing a step's list or the DNS servers never invalidates a cached step. Since 2026-12-16 the step record also stores the names that the command looked up, as optional fields appended after the last index, with no schema change: they record what the command did, like its connections, and are not the policy, never in the step key and never part of the cache check. |
-| Service knowledge | Decided on 2026-12-15. Kizz is not service aware: it has no builtin that knows GitHub or any other service. Knowledge of services, such as the address blocks of GitHub's Meta API, lives in Starlark scripts under the repository's `stdlib/`, built only on kizz's generic primitives (`fetch()`, `fs.read_json()`, `json`), which a project loads as a local or remote module; they are not embedded in the binary. A service whose ranges are static just lists them. See [The standard library](#the-standard-library). |
-| Standard library license | Decided on 2026-12-16. Every file under `stdlib/` is licensed under Apache-2.0, with `stdlib/LICENSE` holding its text, so that projects can load or copy the scripts without AGPL obligations; the rest of kizz stays AGPL-3.0-only. |
-| DNS interception | Decided on 2026-12-16 (D1, D2). When a traced command starts, kizz gives it a DNS endpoint of its own on `127.0.0.1` and `[::1]`, UDP and TCP, on ephemeral ports, so every query is attributed to its command; untraced commands have no interception and no checks. A `connect`, `sendto`, `sendmsg` or `sendmmsg` to port 53 of any address, UDP or TCP, has its destination rewritten in tracee memory, same family and length, to the endpoint before the call runs, through `/proc/<pid>/mem`, and restored at the call's exit; `msg_name` likewise. On unconnected sockets a `recvfrom`, `recvmsg` or `recvmmsg` whose source is the endpoint has it rewritten back to the original server. The peer check treats a redirect as expected. An IPv6 nameserver without `[::1]` is refused softly (`ECONNREFUSED`). The writes are race-safe, restored, and never panic. |
-| DNS answering | Decided on 2026-12-16 (D3), with the user's reading A1. `hickory-proto` gives the wire format; there is no `hickory-server`. Under a list, an A or AAAA question for a listed name or an allowed alias is answered from the shared name cache, whatever server was asked, with the remaining TTL, and its addresses join the live list with the rule's protocol and port before the reply is sent; another type is forwarded to the asked server when it is an allowed DNS server, and otherwise to the system nameservers. Under `network = True` and in `kizz execute` every question is forwarded to the asked server when it is allowed, and answered REFUSED as "not an allowed DNS server" otherwise. An unlisted name is REFUSED and recorded, like probing a missing file, and never stops the build; under `False` every name is REFUSED. CNAME and HTTPS/SVCB alias targets of an allowed answer become queryable, and SVCB `ipv4hint` and `ipv6hint` addresses are allowed. Each distinct name is recorded once for each step, with a count. |
-| Live allow-list | Decided on 2026-12-16 (D4, D5), with A2. A command's allow-list is a `DashMap` from address to protocols, ports and source name, written by its DNS endpoint and read by the tracer at each check. An address is allowed when the command's own lookup of a listed name or allowed alias returned it, when the warm name cache holds it for a listed name, or when a listed IP or CIDR rule matches it; protocol, port and probe matching are unchanged. Kizz still warms every listed name before a step whose cache check missed, which covers `/etc/hosts`, `nss-myhostname`, mDNS and DoH; the list is seeded from it at activation, and a check that finds nothing re-reads the cache for the step's names without a lookup. Entries are only added while a command runs. |
-| Resolver-bypass sockets and encrypted DNS | Decided on 2026-12-16 (D6, D7). In every mode a `connect` to the `systemd-resolved` varlink socket `/run/systemd/resolve/io.systemd.Resolve` or to the `nscd` socket (`/run/nscd/socket`, `/var/run/nscd/socket`) is refused softly with `ECONNREFUSED`, so glibc falls back to `files` and `dns`; `KIZZ_ALLOW_NSS_RESOLVE` and `KIZZ_ALLOW_NSCD_SOCKETS`, documented in the environment reference and not in the step key, turn either off. A `connect` or send to TCP or UDP port 853 (DoT, DoQ) is refused softly in every mode, `True` included; DoH on port 443 cannot be told apart and is covered by the live list and the warm cache. Since the decision of 2026-12-18, the hard-coded refusal is replaced by `sockets` for builds and `kizz run`: with the default `sockets = False` these sockets are refused like any other Unix socket, so glibc still falls back to intercepted DNS. `kizz execute` keeps refusing them, always, and allows and records every other Unix socket. `KIZZ_ALLOW_NSS_RESOLVE` and `KIZZ_ALLOW_NSCD_SOCKETS` no longer exist. Encrypted DNS stays as decided. |
-| Names looked up | Decided on 2026-12-16 (D8), with A3. For each command kizz reports each distinct name, its answered addresses or REFUSED with the reason (unlisted, `network = False`, or not an allowed DNS server), and its count, up to 1024 distinct names for one command; past them, a lookup of a name that the record does not hold is only counted, in one saturating overflow count of the lookups that were not kept, and changes no answer or grant. It annotates connections and denials with the name they came from, in every mode. They appear in live output, in the observation report, and in the step record as optional fields shown by `kizz why`. DNS is never a dependency: names and lookups are never in the step key or the cache check. |
+| Service knowledge | Decided on 2026-12-15. MKUltra is not service aware: it has no builtin that knows GitHub or any other service. Knowledge of services, such as the address blocks of GitHub's Meta API, lives in Starlark scripts under the repository's `stdlib/`, built only on MKUltra's generic primitives (`fetch()`, `fs.read_json()`, `json`), which a project loads as a local or remote module; they are not embedded in the binary. A service whose ranges are static just lists them. See [The standard library](#the-standard-library). |
+| Standard library license | Decided on 2026-12-16. Every file under `stdlib/` is licensed under Apache-2.0, with `stdlib/LICENSE` holding its text, so that projects can load or copy the scripts without AGPL obligations; the rest of MKUltra stays AGPL-3.0-only. |
+| DNS interception | Decided on 2026-12-16 (D1, D2). When a traced command starts, MKUltra gives it a DNS endpoint of its own on `127.0.0.1` and `[::1]`, UDP and TCP, on ephemeral ports, so every query is attributed to its command; untraced commands have no interception and no checks. A `connect`, `sendto`, `sendmsg` or `sendmmsg` to port 53 of any address, UDP or TCP, has its destination rewritten in tracee memory, same family and length, to the endpoint before the call runs, through `/proc/<pid>/mem`, and restored at the call's exit; `msg_name` likewise. On unconnected sockets a `recvfrom`, `recvmsg` or `recvmmsg` whose source is the endpoint has it rewritten back to the original server. The peer check treats a redirect as expected. An IPv6 nameserver without `[::1]` is refused softly (`ECONNREFUSED`). The writes are race-safe, restored, and never panic. |
+| DNS answering | Decided on 2026-12-16 (D3), with the user's reading A1. `hickory-proto` gives the wire format; there is no `hickory-server`. Under a list, an A or AAAA question for a listed name or an allowed alias is answered from the shared name cache, whatever server was asked, with the remaining TTL, and its addresses join the live list with the rule's protocol and port before the reply is sent; another type is forwarded to the asked server when it is an allowed DNS server, and otherwise to the system nameservers. Under `network = True` and in `mku execute` every question is forwarded to the asked server when it is allowed, and answered REFUSED as "not an allowed DNS server" otherwise. An unlisted name is REFUSED and recorded, like probing a missing file, and never stops the build; under `False` every name is REFUSED. CNAME and HTTPS/SVCB alias targets of an allowed answer become queryable, and SVCB `ipv4hint` and `ipv6hint` addresses are allowed. Each distinct name is recorded once for each step, with a count. |
+| Live allow-list | Decided on 2026-12-16 (D4, D5), with A2. A command's allow-list is a `DashMap` from address to protocols, ports and source name, written by its DNS endpoint and read by the tracer at each check. An address is allowed when the command's own lookup of a listed name or allowed alias returned it, when the warm name cache holds it for a listed name, or when a listed IP or CIDR rule matches it; protocol, port and probe matching are unchanged. MKUltra still warms every listed name before a step whose cache check missed, which covers `/etc/hosts`, `nss-myhostname`, mDNS and DoH; the list is seeded from it at activation, and a check that finds nothing re-reads the cache for the step's names without a lookup. Entries are only added while a command runs. |
+| Resolver-bypass sockets and encrypted DNS | Decided on 2026-12-16 (D6, D7). In every mode a `connect` to the `systemd-resolved` varlink socket `/run/systemd/resolve/io.systemd.Resolve` or to the `nscd` socket (`/run/nscd/socket`, `/var/run/nscd/socket`) is refused softly with `ECONNREFUSED`, so glibc falls back to `files` and `dns`; `MKULTRA_ALLOW_NSS_RESOLVE` and `MKULTRA_ALLOW_NSCD_SOCKETS`, documented in the environment reference and not in the step key, turn either off. A `connect` or send to TCP or UDP port 853 (DoT, DoQ) is refused softly in every mode, `True` included; DoH on port 443 cannot be told apart and is covered by the live list and the warm cache. Since the decision of 2026-12-18, the hard-coded refusal is replaced by `sockets` for builds and `mku run`: with the default `sockets = False` these sockets are refused like any other Unix socket, so glibc still falls back to intercepted DNS. `mku execute` keeps refusing them, always, and allows and records every other Unix socket. `MKULTRA_ALLOW_NSS_RESOLVE` and `MKULTRA_ALLOW_NSCD_SOCKETS` no longer exist. Encrypted DNS stays as decided. |
+| Names looked up | Decided on 2026-12-16 (D8), with A3. For each command MKUltra reports each distinct name, its answered addresses or REFUSED with the reason (unlisted, `network = False`, or not an allowed DNS server), and its count, up to 1024 distinct names for one command; past them, a lookup of a name that the record does not hold is only counted, in one saturating overflow count of the lookups that were not kept, and changes no answer or grant. It annotates connections and denials with the name they came from, in every mode. They appear in live output, in the observation report, and in the step record as optional fields shown by `mku why`. DNS is never a dependency: names and lookups are never in the step key or the cache check. |
 
 Unix sockets, the kinds of standard input and the inline-shell check were decided on 2026-12-18.
-The user agreed the design "kizz: `sockets=`, `stdin` and `fs.file()`, inline-shell check" with the orchestrator,
-then answered its open questions: `kizz execute` keeps refusing the resolver sockets (Q1),
+The user agreed the design "MKUltra: `sockets=`, `stdin` and `fs.file()`, inline-shell check" with the orchestrator,
+then answered its open questions: `mku execute` keeps refusing the resolver sockets (Q1),
 and a socket that the command's own tree bound is always allowed (Q4); every other default was accepted.
 Phases 31, 32 and 33 of the [implementation plan](#implementation-plan) build it.
-Crate versions stay frozen while they are built; the work is then released as kizz 0.1.1,
+Crate versions stay frozen while they are built; the work is then released as MKUltra 0.1.1,
 each library crate that it changed gets one patch bump from its own version, an unchanged crate keeps its version (Q27),
 and the demo is recorded again after the bump.
 Each row that it contradicts is amended in place with that date.
 
 | Topic | Decision |
 | --- | --- |
-| `sockets` | `run()` gains `sockets`: `False`, the default, `True`, or a list of patterns; it mirrors `network`, and `network` then covers IPv4 and IPv6 only. Under `False` or a list, a `connect` to a Unix socket that no pattern matches is refused softly: `ECONNREFUSED`, recorded as a soft refusal and reported in the report, `kizz why` and verbose output like other soft refusals; the command is not killed and there is no denial. A Unix datagram `sendto` to a path, such as `/dev/log`, a `sendmsg` and a `sendmmsg` are handled the same way, and a `sendmmsg` with one destination that is not allowed is refused whole (Q8). Under `True` every Unix socket is allowed and recorded, with no warning. A `connect` or send whose destination the tracer cannot read keeps the behavior of `network`: it runs under `network = True` and is denied under `False` or a list (Q6). `sockets` is not in the step key and is never stored as a policy. |
-| Socket patterns | Globs over the socket path that the kernel will reach (Q5, amended by D-C5.1 of 2026-12-18): under a pattern list the tracer resolves the path that the command gave, a relative `connect` from the working directory, within the thread's root (`/proc/<tid>/root`), with every `..` and every symbolic link resolved, the final component included, by `openat2` with `RESOLVE_IN_ROOT`, and the patterns see only that path; `*` does not cross `/`, `**` does, and `?` and `[...]` as usual. A path that cannot be resolved (missing, unreadable, a loop of links, a thread that is gone) is refused softly. Where `/var/run` is a link to `/run`, a pattern must name `/run`, which matches both spellings. The record, `kizz why` and the reports keep the path as given and add the resolved path when it differs, an optional appended field that no key or cache check reads. A link or directory swapped between the check and the `connect` is a documented limit. A path pattern starts with `/`; an abstract socket is written `@name`, and its glob applies after the `@` to the escaped form that kizz prints, each byte that is not printable ASCII as `\xNN`, with `**` like `*`. Anything else, and an invalid glob, is an error at evaluation with its source location. `~` and variables are not expanded. A path that is not valid UTF-8 matches no pattern and is allowed only by `True`. An empty list equals `False`. |
+| `sockets` | `run()` gains `sockets`: `False`, the default, `True`, or a list of patterns; it mirrors `network`, and `network` then covers IPv4 and IPv6 only. Under `False` or a list, a `connect` to a Unix socket that no pattern matches is refused softly: `ECONNREFUSED`, recorded as a soft refusal and reported in the report, `mku why` and verbose output like other soft refusals; the command is not killed and there is no denial. A Unix datagram `sendto` to a path, such as `/dev/log`, a `sendmsg` and a `sendmmsg` are handled the same way, and a `sendmmsg` with one destination that is not allowed is refused whole (Q8). Under `True` every Unix socket is allowed and recorded, with no warning. A `connect` or send whose destination the tracer cannot read keeps the behavior of `network`: it runs under `network = True` and is denied under `False` or a list (Q6). `sockets` is not in the step key and is never stored as a policy. |
+| Socket patterns | Globs over the socket path that the kernel will reach (Q5, amended by D-C5.1 of 2026-12-18): under a pattern list the tracer resolves the path that the command gave, a relative `connect` from the working directory, within the thread's root (`/proc/<tid>/root`), with every `..` and every symbolic link resolved, the final component included, by `openat2` with `RESOLVE_IN_ROOT`, and the patterns see only that path; `*` does not cross `/`, `**` does, and `?` and `[...]` as usual. A path that cannot be resolved (missing, unreadable, a loop of links, a thread that is gone) is refused softly. Where `/var/run` is a link to `/run`, a pattern must name `/run`, which matches both spellings. The record, `mku why` and the reports keep the path as given and add the resolved path when it differs, an optional appended field that no key or cache check reads. A link or directory swapped between the check and the `connect` is a documented limit. A path pattern starts with `/`; an abstract socket is written `@name`, and its glob applies after the `@` to the escaped form that MKUltra prints, each byte that is not printable ASCII as `\xNN`, with `**` like `*`. Anything else, and an invalid glob, is an error at evaluation with its source location. `~` and variables are not expanded. A path that is not valid UTF-8 matches no pattern and is allowed only by `True`. An empty list equals `False`. |
 | Own sockets | Q4, answered on 2026-12-18. The tracer follows the `bind` of a Unix socket by any process of the command's tree. On a successful `bind` it records the bound path with the device and inode numbers of the socket file, or the abstract name. A later `connect` or send to that path is allowed and recorded, never refused, while the path resolves to the same device and inode numbers; an abstract name that the tree bound is allowed by name. The rule applies under every `sockets` mode. A path that an outside process bound again, with another inode, falls under the policy. `bind` itself is never refused. |
-| Socket refusals | The refusal kind `UnixSocket`, shown as `Unix socket not allowed` and `unix_socket` in JSON (Q7). The Unix sockets that a run refused are stored in its step record as an optional appended field, at most 1024 distinct sockets and an overflow count, and `kizz why` lists them; the other soft refusal kinds stay live only (Q2). A refused socket gives no build warning: the warning kind for network or socket connections is removed, and a refusal shows under `--verbose`, in the observation report and in `kizz why` (Q3). |
-| Resolver sockets | The special case goes away for builds and `kizz run`: no hard-coded refusal of the `systemd-resolved` and `nscd` sockets, and no `KIZZ_ALLOW_NSS_RESOLVE` or `KIZZ_ALLOW_NSCD_SOCKETS` anywhere, in the code, the environment reference or the tests. `kizz execute`, a probe and not a secure command, keeps refusing the four sockets softly, always and with no variable, with the kind `resolver_socket`, and allows and records every other Unix socket (Q1); its request carries the four paths, no build request carries any, and that list is checked before everything else, the own-socket rule included. `stdlib/os/linux.star` (Q9) gains `resolver_sockets()`, which returns the four paths; allowing them lets lookups bypass the DNS interception: under a list of network rules the connections are still checked through the warm-cache fallback, and under `network = True` those lookups are not recorded. `stdlib/os/linux.star` starts with the Apache-2.0 header, as every file under `stdlib/` does. |
+| Socket refusals | The refusal kind `UnixSocket`, shown as `Unix socket not allowed` and `unix_socket` in JSON (Q7). The Unix sockets that a run refused are stored in its step record as an optional appended field, at most 1024 distinct sockets and an overflow count, and `mku why` lists them; the other soft refusal kinds stay live only (Q2). A refused socket gives no build warning: the warning kind for network or socket connections is removed, and a refusal shows under `--verbose`, in the observation report and in `mku why` (Q3). |
+| Resolver sockets | The special case goes away for builds and `mku run`: no hard-coded refusal of the `systemd-resolved` and `nscd` sockets, and no `MKULTRA_ALLOW_NSS_RESOLVE` or `MKULTRA_ALLOW_NSCD_SOCKETS` anywhere, in the code, the environment reference or the tests. `mku execute`, a probe and not a secure command, keeps refusing the four sockets softly, always and with no variable, with the kind `resolver_socket`, and allows and records every other Unix socket (Q1); its request carries the four paths, no build request carries any, and that list is checked before everything else, the own-socket rule included. `stdlib/os/linux.star` (Q9) gains `resolver_sockets()`, which returns the four paths; allowing them lets lookups bypass the DNS interception: under a list of network rules the connections are still checked through the warm-cache fallback, and under `network = True` those lookups are not recorded. `stdlib/os/linux.star` starts with the Apache-2.0 header, as every file under `stdlib/` does. |
 | Limits of `sockets` | Not covered: sockets inherited already connected, `socketpair`, and a socket inherited already bound or bound without a name. `bind` and `listen` are never refused. The file of an own socket can be replaced between the check and the kernel's lookup, an inode number can be reused after the tree's socket is gone, and an abstract name stays allowed for the rest of the run. |
-| SSH agent | `stdlib/os/linux.star` also gains `ssh_agent_sockets()`: the value of `env.caller("SSH_AUTH_SOCK")` when it is set, with its glob characters escaped, then `/run/user/*/ssh-agent.socket`, `/tmp/ssh-*/agent.*` and `/run/user/*/gnupg/S.gpg-agent.ssh` (Q10). `github_release` and `github_unrelease` take `sockets = None`, which means `False`, and pass it to their `git push` and `git ls-remote` only; kizz's `release` and `unrelease` pass `sockets = ssh_agent_sockets()`. Every task of kizz's own build passes under the default, observed with `-v why`. |
+| SSH agent | `stdlib/os/linux.star` also gains `ssh_agent_sockets()`: the value of `env.caller("SSH_AUTH_SOCK")` when it is set, with its glob characters escaped, then `/run/user/*/ssh-agent.socket`, `/tmp/ssh-*/agent.*` and `/run/user/*/gnupg/S.gpg-agent.ssh` (Q10). `github_release` and `github_unrelease` take `sockets = None`, which means `False`, and pass it to their `git push` and `git ls-remote` only; MKUltra's `release` and `unrelease` pass `sockets = ssh_agent_sockets()`. Every task of MKUltra's own build passes under the default, observed with `-v why`. |
 | The `file` type | `fs.file(path)` creates a Starlark value of type `file`, with the path relative to the task directory like other `fs` paths (Q11). It takes one positional string, records no access and does not check that the path exists; it has the attribute `path`, the string as written; `str()` gives the path and `repr()` gives `fs.file("...")`; two files are equal when their paths are, and it is hashable; it works while a module loads and exists only while its task runs. A `file` is not accepted among the positional arguments of `run()`. |
 | Paths that accept a `file` | Every path-taking parameter (Q12): `path` of `fs.read`, `fs.write`, `fs.read_json`, `fs.write_json`, `fs.exists` and `fs.list`; `fs.file` itself, which returns an equal file; `path` of `env.load_file` and `env.read`; `to` of `fetch`; and `cwd` and `stdin` of `run`. The pattern of `fs.glob`, `ignore` and `track` patterns, `load()` module names, URLs and the arguments of a command are not paths and are unchanged. Amended 2026-12-18 by the answer to CA-18.1: `path` of the new `fs.executable` accepts a `file` too. |
-| `stdin` kinds | `run(stdin=...)` accepts text, UTF-8 as before, bytes, passed unchanged, or a `file`, which kizz opens as the command's standard input without reading it into memory. Bytes literals and the `bytes` type of starlark-rust are enabled under the existing dialect with no new dependency, or bytes come only from results and a clarification is recorded (Q13). `fs.write()` takes no bytes and there is no `fs.read_bytes()` (Q25). `interactive = True` with any `stdin` stays an error. |
+| `stdin` kinds | `run(stdin=...)` accepts text, UTF-8 as before, bytes, passed unchanged, or a `file`, which MKUltra opens as the command's standard input without reading it into memory. Bytes literals and the `bytes` type of starlark-rust are enabled under the existing dialect with no new dependency, or bytes come only from results and a clarification is recorded (Q13). `fs.write()` takes no bytes and there is no `fs.read_bytes()` (Q25). `interactive = True` with any `stdin` stays an error. |
 | A `stdin` file | Its path is resolved against the task directory, not against `cwd` (Q15). Before the command starts the engine checks that it is a readable regular file, and otherwise fails the step with `run(): stdin file <path>: <reason>`, storing what a command that did not start stores. The tracer opens it read-only as descriptor 0 and reports it as a read with its first-read state, so the cache check and the changed-after-read check treat it like any file the command read, and `ignore` patterns apply to it. It is not hashed into the step key, which gets only its kind and path. An untraced command gets the file the same way and records nothing. The explanation that `stdin` changed gains optional fields for the old and new kind and path: text renders as before, bytes as `<N bytes>`, and a file as its path (Q16). |
 | Binary output | `run_result` gains `stdout_bytes` and `stderr_bytes` with `capture = "split"`, and `output_bytes` with `capture = "merged"`: the raw captured bytes (Q14). `dir()`, `hasattr` and `getattr` know them, and reading one does not check the result; they are not in `str()`, not in equality and not in the JSON encoding of `json.encode()` and `fs.write_json()`. |
 | Inline-shell check | At task evaluation, never at trace time, a `run()` whose program is a shell and which is given an inline script is an error unless `inline_shell_reason` gives a reason; the `sh -c` children of build tools are never checked, and a shell on a script file is not affected. Detection is broad and best-effort (Q18): the program's base name, at any path, is `sh`, `bash`, `dash`, `zsh`, `ksh`, `mksh`, `ash` or `fish`, or `busybox sh` or `busybox ash`, after a leading `env` with its options (`-i`, `-u NAME`, `-C DIR`, `--`; `-S` is not unpacked) and `NAME=value` arguments; no other wrapper is looked through. Options are scanned up to the first operand or `--`; `-o`, `+o`, `-O`, `+O`, `--rcfile` and `--init-file` take an argument; an inline script is a short option group that contains `c` (`-c`, `-ec`, `-euxc`), `fish`'s `--command`, `-C` and `--init-command`, `-s`, or no script operand with a `stdin` of text or bytes. `-s` counts only with a `stdin` of text or bytes; a shell that reads a `file` on standard input, or has neither operand nor `stdin`, is not checked (Q17). The check applies to every `run()`, `interactive` and `untraced` ones included. Interpreters such as `python -c` and `node -e` are not checked now. |
-| `inline_shell_reason` | A string of at least 20 characters, Unicode scalar values, after trimming white space; a shorter one is an error of `run()` that says so. Given on a call that is not an inline shell, it is accepted and ignored, not stored and not listed (Q19). It is not in the step key; `kizz why` and verbose output show it, and `kizz why --inline-shell-reasons [<target>]` lists, for the tasks of the most recent build under the target, each step with a reason: the task's `file:line` and name, the step number, the command and the reason (Q20). A changed literal reason changes the task program hash, so its step runs again; a reason computed from a value outside the program can be stale in a cached record, as the reference says. The error message names `https://sakura-industries-llc.github.io/kizz/guide/recommended-usage/#prefer-steps-to-inline-shell-scripts` and says to add a reason only if the step cannot be expressed as steps or doing so is worse (Q21). |
-| Kizz's own shells | `sh -c 'command -v "$1"'` in `build/common.star` is replaced by a `which(tool)` function built on `env.get("PATH")` and `fs.exists()`, with no new builtin (Q23). Amended 2026-12-18 by the answer to CA-18.1: `run()` of a path that is not executable fails the task, so `which()` uses a new generic builtin, `fs.executable(path)`, which is `True` when the path, following symbolic links, is a regular file that kizz may execute, is `False` otherwise and for a missing path, and is recorded like `fs.exists`; so `which()` skips what `command -v` skips. A test fixture whose shell is the subject or the simplest stand-in for a build tool keeps it with a truthful reason, one wording for each test file, and another is rewritten to a plain command (Q22). A documentation example whose point is not the shell is rewritten to a plain command with the same output, and otherwise given a reason (Q24). Any other inline shell in `kizz.md`, `build/`, `stdlib/` and the test fixtures is fixed or given a real reason. |
+| `inline_shell_reason` | A string of at least 20 characters, Unicode scalar values, after trimming white space; a shorter one is an error of `run()` that says so. Given on a call that is not an inline shell, it is accepted and ignored, not stored and not listed (Q19). It is not in the step key; `mku why` and verbose output show it, and `mku why --inline-shell-reasons [<target>]` lists, for the tasks of the most recent build under the target, each step with a reason: the task's `file:line` and name, the step number, the command and the reason (Q20). A changed literal reason changes the task program hash, so its step runs again; a reason computed from a value outside the program can be stale in a cached record, as the reference says. The error message names `https://sakura-industries-llc.github.io/mkultra/guide/recommended-usage/#prefer-steps-to-inline-shell-scripts` and says to add a reason only if the step cannot be expressed as steps or doing so is worse (Q21). |
+| MKUltra's own shells | `sh -c 'command -v "$1"'` in `build/common.star` is replaced by a `which(tool)` function built on `env.get("PATH")` and `fs.exists()`, with no new builtin (Q23). Amended 2026-12-18 by the answer to CA-18.1: `run()` of a path that is not executable fails the task, so `which()` uses a new generic builtin, `fs.executable(path)`, which is `True` when the path, following symbolic links, is a regular file that MKUltra may execute, is `False` otherwise and for a missing path, and is recorded like `fs.exists`; so `which()` skips what `command -v` skips. A test fixture whose shell is the subject or the simplest stand-in for a build tool keeps it with a truthful reason, one wording for each test file, and another is rewritten to a plain command (Q22). A documentation example whose point is not the shell is rewritten to a plain command with the same output, and otherwise given a reason (Q24). Any other inline shell in `mkultra.md`, `build/`, `stdlib/` and the test fixtures is fixed or given a real reason. |
 | Documentation | A section "Prefer steps to inline shell scripts" in the guide's recommended usage says why steps chained through files under `tmp/` or `stdin` beat pipes and inline scripts, gives the alternatives for the common uses of `sh -c`, and says when an inline shell is still right. The reference documents `sockets`, the `stdin` kinds, `inline_shell_reason`, `fs.file()`, the `file` type, the binary fields and the listing, and the environment reference loses the two variables. The sentence of `starlark.md` "Use `run("sh", "-c", "...")` for shell features" becomes a pointer to that section. A `process()` builder, which chains pending commands with `add()` through real pipes and runs them with `process.run([...])`, is deferred until a need appears (see [later extensions](#later-extensions)). |
-| Storage | No schema change: `SCHEMA_VERSION` stays 31 and the step key's context version stays 6. The step specification record gains optional appended fields for the `stdin` bytes, the `stdin` file and the inline-shell reason, and the step record one for the refused sockets; a record of kizz 0.1.0 still decodes. The step key keeps the encoding of a text `stdin` and of none, so every existing key stays; bytes are encoded as a CBOR byte string, and a file as a two-element array of its kind and path bytes, which no text or bytes value encodes to. |
-| Crate boundaries | `kizz-trace` holds the socket access of a request, `SocketAccess` with `Deny`, `AllowAll` and `Allow` of a `SocketPolicy` trait, compared by identity, with no new dependency; `kizz-trace-linux` holds the soft refusal and the own-socket rule; `kizz-core` holds the patterns, with `globset`, and the parsing of `run(sockets=...)`. |
+| Storage | No schema change: `SCHEMA_VERSION` stays 31 and the step key's context version stays 6. The step specification record gains optional appended fields for the `stdin` bytes, the `stdin` file and the inline-shell reason, and the step record one for the refused sockets; a record of MKUltra 0.1.0 still decodes. The step key keeps the encoding of a text `stdin` and of none, so every existing key stays; bytes are encoded as a CBOR byte string, and a file as a two-element array of its kind and path bytes, which no text or bytes value encodes to. |
+| Crate boundaries | `mkultra-trace` holds the socket access of a request, `SocketAccess` with `Deny`, `AllowAll` and `Allow` of a `SocketPolicy` trait, compared by identity, with no new dependency; `mkultra-trace-linux` holds the soft refusal and the own-socket rule; `mkultra-core` holds the patterns, with `globset`, and the parsing of `run(sockets=...)`. |
 
 The agent skill was decided on 2026-12-19.
-The user agreed the design "kizz: `kizz skill`" with the orchestrator, and the defaults of its implementation questions apply.
+The user agreed the design "MKUltra: `mku skill`" with the orchestrator, and the defaults of its implementation questions apply.
 Phase 34 of the [implementation plan](#implementation-plan) builds it.
-It ships in the unreleased kizz 0.1.1: no crate version changes, and there is no schema change and no step-key change.
+It ships in the unreleased MKUltra 0.1.1: no crate version changes, and there is no schema change and no step-key change.
 No decision of an earlier date changes.
 
 | Topic | Decision |
 | --- | --- |
-| `kizz skill` | `kizz skill` prints the full agent skill for kizz to standard output: its front matter, a concise body, and the version of the running kizz. The source holds the placeholder `{{kizz_version}}` exactly once, in a body line directly under the front matter and the copyright comment, and the output is the source with the placeholder replaced by the crate version, byte for byte otherwise. A user who wants a frozen or customized copy runs `kizz skill > path/SKILL.md` and edits it. It needs no `kizz.md`, reads and writes no cache, and never prints the banner, like `kizz completions`. Exit status 0 on success, also when the installed file is already the stub; 2, with `error: ...` on standard error, for `--force` without `--install`, for an existing file that differs without `--force`, and for a directory or file that cannot be created, read or written. The messages, on standard output, are `wrote <path>` after a write and `<path> is already the kizz skill stub` when nothing was written; the refusal names the path and `--force`; nothing else is printed. Errors are in the style of the other commands, and `kizz skill --help` and completion work. |
-| The stub and `--install` | `kizz skill --install <dir>` takes a skills directory and writes the stub to `<dir>/kizz/SKILL.md`. `<dir>` and `<dir>/kizz/` are created when missing, parents included, and a relative `<dir>` is relative to the current directory. The stub has the same `name`, `description` and `license` as the full skill and a body of a few lines that tells the agent to run `kizz skill` first and to treat its output as the authoritative, current guide; it states no rule of kizz, names no version and has no placeholder, so it never goes stale. An existing file is refused unless `--force` is given; a file whose bytes equal the stub is left alone, with status 0, with or without `--force`. An existing `SKILL.md` is compared through a symbolic link; a path that is not a regular file after following links counts as different and is never read. Writing follows the rule of `--output`, through the same `replace()`: an existing path is written in place, through a link, keeping its inode, mode and links, and a missing path is created through a temporary file and a rename. |
-| Front matter | The front matter is the first bytes of each text, `---` and a newline, holds exactly `name`, `description` and `license`, each a plain scalar on one line, with no quotes, no colon followed by a space and no space followed by `#` inside a value, and ends with `---`. `name` is `kizz`; `description` says when to use the skill: working with `kizz.md`, `run()`, kizz builds and caching, or kizz errors, in at most 1024 characters. Tests parse these lines by hand, and no YAML dependency is added. |
-| Content of the skill | It is loaded into an agent's context, so it is short: at most 120 lines and 8000 bytes, with `##` headings and no level-1 heading. It gives the mental model (traced commands, caching for each step, `kizz.md` with fenced `starlark` blocks, the step key and the cache check); the rules (one `run()` for each command, `fetch()` for downloads, steps chained through files under `tmp/` or `stdin=` and no pipes, Starlark for logic, `expect=`, the `network` and `sockets` lists, and `inline_shell_reason` only as a last resort); the workflow (`kizz build fix ci` as the gate, `kizz run`, `kizz why`, `-v` and `--explain`, and `kizz execute` to probe an unknown command); the common errors and their meaning (a denied network call, a refused socket, the inline-shell error, an unchecked exit); and links to the documentation site. Every statement is taken from the reference and the guide, and none invents an option, a command or a behavior. |
-| Source and embedding | The full skill is `crates/kizz/skill/SKILL.md` and the stub `crates/kizz/skill/stub.md`, both tracked and embedded with `include_str!`; `kizz skill` prints the rendered full skill and `--install` writes the stub unchanged. Only the `kizz` crate changes, and no dependency is added. The texts are checked by the gate's Markdown and spelling tasks like any tracked Markdown file; if a task rewrites or rejects one of them, or the stub of kizz's own repository, the source text is corrected until a gate run leaves it unchanged, and no exclusion is added, so the embedded bytes are the bytes that a clean gate leaves. |
-| License of the skill | Both texts are Apache-2.0, like the standard library: the front matter field `license: Apache-2.0`, and directly after the closing `---` the comment `<!-- Copyright (c) 2026 Sakura Industries LLC. SPDX-License-Identifier: Apache-2.0 -->`, so the front matter stays first. `crates/kizz/skill/LICENSE` is a byte copy of `stdlib/LICENSE`, and `AGENTS.md` gains a rule for the files under `crates/kizz/skill/` and for `.agents/skills/kizz/SKILL.md` beside the rule for `stdlib/`; they have no AGPL header. The crate's `license` field stays, and kizz itself stays AGPL-3.0-only. |
-| The page of the site | `build/gen_skill_docs.py`, with the AGPL header, the Python standard library only and `--out` like `build/gen_stdlib_docs.py`, generates `docs/content/skill/_index.md` from `crates/kizz/skill/SKILL.md` and the version in `crates/kizz/Cargo.toml`, not by running `kizz skill`, because the gate runs the installed kizz, which can be older. The page is a section of its own, titled "Agent skill" with weight 6 at the URL `/skill/`: Zola front matter, a "Generated from ... Do not edit by hand" comment, a short fixed introduction that names `kizz skill` and `kizz skill --install`, and the body of the skill verbatim, without its front matter and with the placeholder replaced. The task `skill-docs` of `kizz.md`, tagged `docs` and `ci`, runs it. Like `docs/content/stdlib/`, the directory is ignored in `.gitignore` and excluded in `.rumdl.toml`, `cspell.json` and `ruff.toml`, and tracked pages link to it with `@/skill/_index.md`. The command-line reference documents `kizz skill`, the section "Working with AI agents" of the recommended usage points to it, and `README.md` gains a short section on installing the skill. |
-| Kizz's own repository | `.agents/skills/kizz/SKILL.md` is the stub that `kizz skill --install .agents/skills` writes, committed and never edited by hand; no skill that a user wrote is overwritten. `AGENTS.md` gains one short paragraph: an agent that works on `kizz.md`, the build or a kizz error runs `kizz skill` first, and after a change of the stub the command is run again with `--force`. |
-| Tests of the skill | The front matter parses and is first; the standard output of `kizz skill` equals the embedded text, rendered; the version stamp equals the crate version; `--install` creates `<dir>/kizz/SKILL.md`, refuses a different file without `--force`, overwrites it in place with `--force`, and succeeds without writing when the file is identical; the generated page, built with `python3 -I build/gen_skill_docs.py --out` into a temporary directory, ends with exactly the body that `kizz skill` prints; the committed stub equals what `--install` writes. A mention check reads every inline code span and every line of a fenced `sh` or `text` block that starts with `kizz`, in the full skill and the stub: each command must be one that the help of `kizz` or of its parent lists, each flag must be in the help of that command or the global help, and a bare flag must be in the help of at least one command; every link to the documentation site must name an existing page under `docs/content/` and, with a fragment, an existing heading, and a link to the generated `/skill/` page is not allowed. Bpaf's dynamic completion offers `skill`, `--install` and `--force` with no new script, and the value of `--install` completes paths. The spelling and Markdown checks pass. |
+| `mku skill` | `mku skill` prints the full agent skill for MKUltra to standard output: its front matter, a concise body, and the version of the running MKUltra. The source holds the placeholder `{{mkultra_version}}` exactly once, in a body line directly under the front matter and the copyright comment, and the output is the source with the placeholder replaced by the crate version, byte for byte otherwise. A user who wants a frozen or customized copy runs `mku skill > path/SKILL.md` and edits it. It needs no `mkultra.md`, reads and writes no cache, and never prints the banner, like `mku completions`. Exit status 0 on success, also when the installed file is already the stub; 2, with `error: ...` on standard error, for `--force` without `--install`, for an existing file that differs without `--force`, and for a directory or file that cannot be created, read or written. The messages, on standard output, are `wrote <path>` after a write and `<path> is already the MKUltra skill stub` when nothing was written; the refusal names the path and `--force`; nothing else is printed. Errors are in the style of the other commands, and `mku skill --help` and completion work. |
+| The stub and `--install` | `mku skill --install <dir>` takes a skills directory and writes the stub to `<dir>/mkultra/SKILL.md`. `<dir>` and `<dir>/mkultra/` are created when missing, parents included, and a relative `<dir>` is relative to the current directory. The stub has the same `name`, `description` and `license` as the full skill and a body of a few lines that tells the agent to run `mku skill` first and to treat its output as the authoritative, current guide; it states no rule of MKUltra, names no version and has no placeholder, so it never goes stale. An existing file is refused unless `--force` is given; a file whose bytes equal the stub is left alone, with status 0, with or without `--force`. An existing `SKILL.md` is compared through a symbolic link; a path that is not a regular file after following links counts as different and is never read. Writing follows the rule of `--output`, through the same `replace()`: an existing path is written in place, through a link, keeping its inode, mode and links, and a missing path is created through a temporary file and a rename. |
+| Front matter | The front matter is the first bytes of each text, `---` and a newline, holds exactly `name`, `description` and `license`, each a plain scalar on one line, with no quotes, no colon followed by a space and no space followed by `#` inside a value, and ends with `---`. `name` is `mku`; `description` says when to use the skill: working with `mkultra.md`, `run()`, MKUltra builds and caching, or MKUltra errors, in at most 1024 characters. Tests parse these lines by hand, and no YAML dependency is added. |
+| Content of the skill | It is loaded into an agent's context, so it is short: at most 120 lines, ideally under 8000 bytes without overfitting, and no larger than 10000 bytes (the hard cap enforced by tests), with `##` headings and no level-1 heading. It gives the mental model (traced commands, caching for each step, `mkultra.md` with fenced `starlark` blocks, the step key and the cache check); the rules (one `run()` for each command, `fetch()` for downloads, steps chained through files under `tmp/` or `stdin=` and no pipes, Starlark for logic, `expect=`, the `network` and `sockets` lists, and `inline_shell_reason` only as a last resort); the workflow (`mku build fix ci` as the gate, `mku run`, `mku why`, `-v` and `--explain`, and `mku execute` to probe an unknown command); the common errors and their meaning (a denied network call, a refused socket, the inline-shell error, an unchecked exit); and links to the documentation site. Every statement is taken from the reference and the guide, and none invents an option, a command or a behavior. |
+| Source and embedding | The full skill is `crates/mkultra/skill/SKILL.md` and the stub `crates/mkultra/skill/stub.md`, both tracked and embedded with `include_str!`; `mku skill` prints the rendered full skill and `--install` writes the stub unchanged. Only the `mkultra` crate changes, and no dependency is added. The texts are checked by the gate's Markdown and spelling tasks like any tracked Markdown file; if a task rewrites or rejects one of them, or the stub of MKUltra's own repository, the source text is corrected until a gate run leaves it unchanged, and no exclusion is added, so the embedded bytes are the bytes that a clean gate leaves. |
+| License of the skill | Both texts are Apache-2.0, like the standard library: the front matter field `license: Apache-2.0`, and directly after the closing `---` the comment `<!-- Copyright (c) 2026 Sakura Industries LLC. SPDX-License-Identifier: Apache-2.0 -->`, so the front matter stays first. `crates/mkultra/skill/LICENSE` is a byte copy of `stdlib/LICENSE`, and `AGENTS.md` gains a rule for the files under `crates/mkultra/skill/` and for `.agents/skills/mkultra/SKILL.md` beside the rule for `stdlib/`; they have no AGPL header. The crate's `license` field stays, and MKUltra itself stays AGPL-3.0-only. |
+| The page of the site | `build/gen_skill_docs.py`, with the AGPL header, the Python standard library only and `--out` like `build/gen_stdlib_docs.py`, generates `docs/content/skill/_index.md` from `crates/mkultra/skill/SKILL.md` and the version in `crates/mkultra/Cargo.toml`, not by running `mku skill`, because the gate runs the installed MKUltra, which can be older. The page is a section of its own, titled "Agent skill" with weight 6 at the URL `/skill/`: Zola front matter, a "Generated from ... Do not edit by hand" comment, a short fixed introduction that names `mku skill` and `mku skill --install`, and the body of the skill verbatim, without its front matter and with the placeholder replaced. The task `skill-docs` of `mkultra.md`, tagged `docs` and `ci`, runs it. Like `docs/content/stdlib/`, the directory is ignored in `.gitignore` and excluded in `.rumdl.toml`, `cspell.json` and `ruff.toml`, and tracked pages link to it with `@/skill/_index.md`. The command-line reference documents `mku skill`, the section "Working with AI agents" of the recommended usage points to it, and `README.md` gains a short section on installing the skill. |
+| MKUltra's own repository | `.agents/skills/mkultra/SKILL.md` is the stub that `mku skill --install .agents/skills` writes, committed and never edited by hand; no skill that a user wrote is overwritten. `AGENTS.md` gains one short paragraph: an agent that works on `mkultra.md`, the build or an MKUltra error runs `mku skill` first, and after a change of the stub the command is run again with `--force`. |
+| Tests of the skill | The front matter parses and is first; the standard output of `mku skill` equals the embedded text, rendered; the version stamp equals the crate version; `--install` creates `<dir>/mkultra/SKILL.md`, refuses a different file without `--force`, overwrites it in place with `--force`, and succeeds without writing when the file is identical; the generated page, built with `python3 -I build/gen_skill_docs.py --out` into a temporary directory, ends with exactly the body that `mku skill` prints; the committed stub equals what `--install` writes. A mention check reads every inline code span and every line of a fenced `sh` or `text` block that starts with `mku`, in the full skill and the stub: each command must be one that the help of `mku` or of its parent lists, each flag must be in the help of that command or the global help, and a bare flag must be in the help of at least one command; every link to the documentation site must name an existing page under `docs/content/` and, with a fragment, an existing heading, and a link to the generated `/skill/` page is not allowed. Bpaf's dynamic completion offers `skill`, `--install` and `--force` with no new script, and the value of `--install` completes paths. The spelling and Markdown checks pass. |
 
-Cache clones were decided on 2026-12-14, in the agreed design "Kizz: per-run cache clones with merge-back",
+Cache clones were decided on 2026-12-14, in the agreed design "MKUltra: per-run cache clones with merge-back",
 and [Cache clones](#cache-clones) describes them.
 
 | Topic | Decision |
 | --- | --- |
-| Clones | Parallel `kizz build` and `kizz run` invocations on one cache never wait for each other for a whole build, and never start from an empty cache. Each takes `kizz.lock` briefly, clones the canonical database into `<cache>/clones/<uuid>/`, builds against its clone, and merges its changes back under `kizz.lock` when it ends. `fetch/` and `outputs/` stay shared. |
+| Clones | Parallel `mku build` and `mku run` invocations on one cache never wait for each other for a whole build, and never start from an empty cache. Each takes `mkultra.lock` briefly, clones the canonical database into `<cache>/clones/<uuid>/`, builds against its clone, and merges its changes back under `mkultra.lock` when it ends. `fetch/` and `outputs/` stay shared. |
 | Merge | For each key that the clone wrote or deleted, the value with the newest stamp wins, whole, with its metadata. Reset and delete markers count as stamps. The merge is idempotent. |
 | Failed merges | A permanent failure drops the clone with a notice; a possibly temporary one leaves it for the next lock holder, at most 3 attempts. A merge failure never changes the exit status of the build. |
-| Crashed runs | The next lock holder recovers the clones of crashed runs: `kizz build`, `kizz run` and `kizz cache optimize` merge them, `kizz cache clean` and `kizz cache reset` delete them unread. |
-| Compaction | After a merge, kizz compacts only when the top-level table count exceeds a limit or 6 hours have passed since the last compaction. `kizz cache optimize` compacts fully on demand. |
-| Step metadata | Step records carry when the step last ran and was last restored, its run and hit counts and its cumulative run time; `kizz why` shows them. |
-| Cost | The store's schema version rises, so a cache of an older kizz is refused. |
+| Crashed runs | The next lock holder recovers the clones of crashed runs: `mku build`, `mku run` and `mku cache optimize` merge them, `mku cache clean` and `mku cache reset` delete them unread. |
+| Compaction | After a merge, MKUltra compacts only when the top-level table count exceeds a limit or 6 hours have passed since the last compaction. `mku cache optimize` compacts fully on demand. |
+| Step metadata | Step records carry when the step last ran and was last restored, its run and hit counts and its cumulative run time; `mku why` shows them. |
+| Cost | The store's schema version rises, so a cache of an older MKUltra is refused. |
 
 ## Purpose and principles
 
-Kizz is a build engine for Linux.
-It runs small Starlark programs found in `kizz.md` files, traces every command those programs run,
+MKUltra is a build engine for Linux.
+It runs small Starlark programs found in `mkultra.md` files, traces every command those programs run,
 and records what each command actually touched as that command's dependencies.
-Nobody declares dependencies; kizz observes them.
+Nobody declares dependencies; MKUltra observes them.
 
 * Builds are fast, cacheable and reliable without hand-written dependency lists.
 * Builds are not hermetic.
-  Kizz does not sandbox or constrain anything, apart from the network access of traced commands,
+  MKUltra does not sandbox or constrain anything, apart from the network access of traced commands,
   which the [network policy of commands](#network-policy-of-commands) governs since 2026-12-13;
   containers are the answer when isolation is wanted.
 * Anything read during the build is an input.
-  Kizz is oblivious to why something was read.
-* Kizz has no knowledge of tools.
+  MKUltra is oblivious to why something was read.
+* MKUltra has no knowledge of tools.
   Tools that make themselves uncacheable are reported, not special-cased.
 * The user drives exceptions, never dependencies.
-* Every decision is explainable: kizz can say exactly what changed and why it ran a command.
+* Every decision is explainable: MKUltra can say exactly what changed and why it ran a command.
 * Discovery and build identity never depend on git or on a repository.
   The build starts in the current directory.
   Git is one transport for [fetched sources](#network-assets), needed only by builds that use `git+` URLs.
-* Behavior kizz cannot observe (time, randomness, network, anything that is not a file access) is assumed absent.
+* Behavior MKUltra cannot observe (time, randomness, network, anything that is not a file access) is assumed absent.
   The user marks the commands that break that assumption.
-  Network access that kizz performs and validates itself, for remote modules and `fetch()`, is the exception.
+  Network access that MKUltra performs and validates itself, for remote modules and `fetch()`, is the exception.
   A command's own IPv4 and IPv6 network access is not left to that assumption:
   it is denied unless the command's `network` argument allows it, as [Network policy of commands](#network-policy-of-commands) says.
 
@@ -323,29 +323,29 @@ Nobody declares dependencies; kizz observes them.
 
 The first version is the builder engine: it discovers tasks, runs their programs, runs and traces their commands,
 caches the results, and explains every decision.
-It ships as one command, `kizz`, with subcommands; commands planned for later are present as stubs.
-`kizz execute` runs any command and reports what it touched, without a `kizz.md` and without the cache.
-`kizz run` runs one task by its name, as a command runner, with the same cache.
+It ships as one command, `mku`, with subcommands; commands planned for later are present as stubs.
+`mku execute` runs any command and reports what it touched, without a `mkultra.md` and without the cache.
+`mku run` runs one task by its name, as a command runner, with the same cache.
 It can give the commands of an [interactive task](#interactive-tasks) that are marked `interactive=True` the terminal.
 [Network assets](#network-assets) extend it: remote Starlark modules, `fetch()` of files and mirrored trees, vendoring, `--offline`,
 and the cache options that go with them, built in phases 11 through 21.
-`kizz build` also keeps the learned task order with the project, in the [preload file](#preload-file) `.kizz.json`.
+`mku build` also keeps the learned task order with the project, in the [preload file](#preload-file) `.mkultra.json`.
 
 ### Later extensions
 
 These build on the core and come after it:
 
 * Container image building, including the layer reuse from the original outline, keyed on what each layer step read.
-* Parallel execution of independent tasks behind `kizz build --parallel`, scheduled from the learned dependency graph.
+* Parallel execution of independent tasks behind `mku build --parallel`, scheduled from the learned dependency graph.
 * Relocatable caches, so a project that moved to another path can reuse its cache entries
   (in-place output restoration is already implemented).
-  A smaller step toward this, deferred until a user has a concrete need for it: `kizz cache copy <src> <dst>`,
+  A smaller step toward this, deferred until a user has a concrete need for it: `mku cache copy <src> <dst>`,
   which copies the records under one path to another, such as a new Git worktree,
-  rewriting the path prefix in each record and its step key; `kizz cache reset <dst>` already removes them again.
+  rewriting the path prefix in each record and its step key; `mku cache reset <dst>` already removes them again.
 * An aarch64 tracer.
-* A working `kizz graph`, which is a stub in version 1.
-* A loud helper warning for `kizz.md` files that git might ignore.
-* More sections of `.kizz.json`, preloading other things that kizz would otherwise discover or infer.
+* A working `mku graph`, which is a stub in version 1.
+* A loud helper warning for `mkultra.md` files that git might ignore.
+* More sections of `.mkultra.json`, preloading other things that MKUltra would otherwise discover or infer.
 * A local override for remote URLs, which would let a build use a local copy in place of a source.
 * AWS credentials beyond static keys: profiles, SSO, instance roles and assumed roles.
 * A `process()` builder, deferred until a need appears: it chains pending commands with `add()`, connects them with real pipes,
@@ -364,20 +364,20 @@ These build on the core and come after it:
 * A shared remote cache, which is more trouble than it is worth.
 * Trees from plain HTTP, through WebDAV or HTTP directory listings: a tree comes from git or S3 only.
 * Trees over `github://`, which serves single files; `git+https://github.com/owner/repo.git//path/` serves a GitHub tree.
-* A `--ttl` option or a TTL environment variable of kizz itself: `ttl` is an argument in the script only.
+* A `--ttl` option or a TTL environment variable of MKUltra itself: `ttl` is an argument in the script only.
 
 ## Command line
 
 ```text
-kizz [--color auto|always|never] [--quiet] [--no-banner] [-v | --verbose] <command>
+mku [--color auto|always|never] [--quiet] [--no-banner] [-v | --verbose] <command>
 ```
 
 Version 1 implements these commands:
 
-* `kizz build <targets>` runs the tasks for the targets in the current directory and below.
+* `mku build <targets>` runs the tasks for the targets in the current directory and below.
   `<targets>` is one target or a union joined with `+`, such as `ci+check`.
   A task that matches several selected targets runs once.
-  Without a target, `kizz build` exits with an error that lists the available targets.
+  Without a target, `mku build` exits with an error that lists the available targets.
   A build tries every task, even after a failure, and `--explain` prints the full reason for every command, cached ones included.
   A denied network call of a command is the one failure that stops a build at once,
   as [Network policy of commands](#network-policy-of-commands) says.
@@ -385,64 +385,64 @@ Version 1 implements these commands:
   `--fail-unchecked` fails a task whose command exited with a non-zero code that the task never checked
   (see [Exit codes and failure](#exit-codes-and-failure)).
   `--cache-unknown-syscalls` caches the results of commands that made a system call that the tracer does not know,
-  which are not cached by default; kizz warns about them either way (see [The Linux tracer](#the-linux-tracer)).
-  `--offline` stops kizz's own fetches from checking upstream: remote modules and `fetch()` use what the cache holds.
+  which are not cached by default; MKUltra warns about them either way (see [The Linux tracer](#the-linux-tracer)).
+  `--offline` stops MKUltra's own fetches from checking upstream: remote modules and `fetch()` use what the cache holds.
   It never blocks the network access of commands, and never allows it either (see [Working offline](#working-offline)).
-  `--dns-server SPEC` adds a DNS server for kizz's own lookups of the names in `network` lists; it is repeatable,
-  takes a comma list, and adds to `KIZZ_DNS_SERVERS` and the system resolver (see [DNS servers](#dns-servers)).
+  `--dns-server SPEC` adds a DNS server for MKUltra's own lookups of the names in `network` lists; it is repeatable,
+  takes a comma list, and adds to `MKULTRA_DNS_SERVERS` and the system resolver (see [DNS servers](#dns-servers)).
   `--json` writes the [machine format](#machine-format) to standard output in place of the text.
   `--output=<file>` writes the same records to `<file>`, while standard output keeps the text.
-  `--no-preload` does not read the [preload file](#preload-file) `.kizz.json`, and `--no-save-preload` does not write it.
+  `--no-preload` does not read the [preload file](#preload-file) `.mkultra.json`, and `--no-save-preload` does not write it.
   `--max-passes=N` bounds the number of passes, as [Order of execution](#order-of-execution) says.
   N is a whole number of at least 1; `0`, a negative number or anything else is a usage error, with exit status 2,
   before anything runs.
   Without it, the limit is 10 when the order of the selected tasks is learned,
   and otherwise the larger of 10 and one more than the number of selected tasks.
-* `kizz why [--cached=<true|false>] [path | <kizz.md>:<line>]` prints why each command ran or was cached in the most recent build,
+* `mku why [--cached=<true|false>] [path | <mkultra.md>:<line>]` prints why each command ran or was cached in the most recent build,
   how each ended, and what each task fetched, for tasks under `path`, which defaults to the current directory.
-  `<kizz.md>:<line>` selects the one task whose block opens on that line, and shows the whole stored output of each step.
+  `<mkultra.md>:<line>` selects the one task whose block opens on that line, and shows the whole stored output of each step.
   `--cached=true` selects tasks whose commands were all cached, and `--cached=false` selects tasks with any command that ran.
   Tasks with no commands are shown when the filter is omitted.
-* `kizz list [targets]` lists discovered tasks with their file, line, heading, targets and options, plus any discovery warnings.
-  The line of every task that has a name, which `kizz run` can run,
+* `mku list [targets]` lists discovered tasks with their file, line, heading, targets and options, plus any discovery warnings.
+  The line of every task that has a name, which `mku run` can run,
   ends with `; runnable, interactive` or `; runnable, not interactive`, as [Interactive tasks](#interactive-tasks) shows.
-* `kizz cache clean` removes stale entries from the shared cache, and `kizz cache reset` wipes the entries under a path,
+* `mku cache clean` removes stale entries from the shared cache, and `mku cache reset` wipes the entries under a path,
   or the whole cache with `--all`, after confirmation (see [Cleaning up the cache](#cleaning-up-the-cache)).
   When a reset would leave mirrored files without a record, `--remove-mirrors` deletes them and `--keep-mirrors` keeps them.
-  `kizz cache optimize` merges the clones that crashed runs left and compacts the database
+  `mku cache optimize` merges the clones that crashed runs left and compacts the database
   (see [Cleaning up the cache](#cleaning-up-the-cache)).
-* `kizz execute --output=<file> -- <program> [arguments...]` runs any program and reports what it touched in `<file>`.
+* `mku execute --output=<file> -- <program> [arguments...]` runs any program and reports what it touched in `<file>`.
   `--compact` combines the observations of every process, and `--json` writes JSON instead of text.
-  It needs no `kizz.md` and no cache; see [Observing any command](#observing-any-command-with-kizz-execute).
+  It needs no `mkultra.md` and no cache; see [Observing any command](#observing-any-command-with-mku-execute).
   It has no `--offline`, because it runs no task program and fetches nothing.
-* `kizz run [--quiet] <name> [-- <arguments>...]` runs the task named `<name>` once, showing each command and its output live.
+* `mku run [--quiet] <name> [-- <arguments>...]` runs the task named `<name>` once, showing each command and its output live.
   For an [interactive task](#interactive-tasks), the commands marked `interactive=True` get the terminal,
   and `--quiet` and `--output` are usage errors.
   `--quiet` prints in the format of a build instead, with no live output.
   `--no-cache` runs every command, and `--explain`, `--fail-unchecked`, `--cache-unknown-syscalls`,
-  `--offline` and `--dns-server` work as for `kizz build`.
-  It has neither `--no-preload` nor `--no-save-preload`: it neither reads nor writes `.kizz.json`.
+  `--offline` and `--dns-server` work as for `mku build`.
+  It has neither `--no-preload` nor `--no-save-preload`: it neither reads nor writes `.mkultra.json`.
   It has no `--max-passes`, because it runs its task once.
-  See [Running one task with kizz run](#running-one-task-with-kizz-run).
-* `kizz skill [--install <dir> [--force]]` prints the agent skill for kizz, with the version of the running kizz.
-  `--install` writes instead a stub that defers to `kizz skill` to `<dir>/kizz/SKILL.md`,
+  See [Running one task with mku run](#running-one-task-with-mku-run).
+* `mku skill [--install <dir> [--force]]` prints the agent skill for MKUltra, with the version of the running MKUltra.
+  `--install` writes instead a stub that defers to `mku skill` to `<dir>/mkultra/SKILL.md`,
   and `--force` overwrites a different file there; a file that is already the stub is left alone.
-  It needs no `kizz.md` and no cache, and never prints the banner, as the decision of 2026-12-19 says.
+  It needs no `mkultra.md` and no cache, and never prints the banner, as the decision of 2026-12-19 says.
   It exits with 0 on success, and with 2 for `--force` without `--install`, for a different file without `--force`,
   and for a file or directory that cannot be created, read or written.
 
-Parsed but stubbed, in the same style as the cbork CLI stubs: `kizz graph` and `kizz image` (container images).
+Parsed but stubbed, in the same style as the cbork CLI stubs: `mku graph` and `mku image` (container images).
 
 Every command styles its output with `console`, and [Output of a build](#output-of-a-build) says what a build prints.
-`kizz execute` never prints the banner, writes nothing to standard output, and writes only its fatal errors to standard error.
+`mku execute` never prints the banner, writes nothing to standard output, and writes only its fatal errors to standard error.
 
 Exit status: 0 on success, 1 when a task fails, 2 for usage or configuration errors, and 130 when interrupted.
 A build or run that a denied network call stopped exits with 1, never with 130, even when an interrupt came at the same time.
-`kizz execute` exits with its program's status instead, as [Observing any command](#observing-any-command-with-kizz-execute) says.
+`mku execute` exits with its program's status instead, as [Observing any command](#observing-any-command-with-mku-execute) says.
 
 ### Output of a build
 
-`kizz build` prints like a normal build tool.
+`mku build` prints like a normal build tool.
 Printed success pollutes the context of whoever reads the build, an AI agent included, so a build that works says little:
 one line for each task that ran, with its steps under it, and one line that counts the tasks that were fully cached.
 Failures and warnings are held until the build ends and printed once, after the progress lines, and one stable final line ends it.
@@ -451,12 +451,12 @@ A build shows no live output of its commands.
 This is the output of a build, piped, with a task that ran, a failing task, fully cached tasks and an unchecked exit:
 
 ```text
-test  kizz.md:258  changed (3 read, 1 probe)  OK  41.2s / 1m12s
+test  mkultra.md:258  changed (3 read, 1 probe)  OK  41.2s / 1m12s
   step 1  cargo test --workspace --all-features  OK  41.2s / 1m12s
-lint  kizz.md:180  pass 2  new  FAIL  3.4s
+lint  mkultra.md:180  pass 2  new  FAIL  3.4s
   step 1  cargo clippy --workspace -- -D warnings  FAIL  3.4s
 ok: 14 tasks unchanged  0.3s
-━━ FAIL lint  kizz.md:180  pass 2  step 1 ━━
+━━ FAIL lint  mkultra.md:180  pass 2  step 1 ━━
 command: cargo clippy --workspace -- -D warnings
 cwd: .
 exit: 101 (expect accepts 0)
@@ -464,9 +464,9 @@ output:
   error: unused variable: `x`
    --> src/lib.rs:4:9
   error: could not compile `demo` (lib) due to 1 previous error
-error: kizz.md:184: exit code 101 rejected by expect = [0]
-  in lint, kizz.md:184
-warning: 1 unchecked non-zero exit (--fail-unchecked fails it); first: kizz.md:258; details: kizz why kizz.md:258
+error: mkultra.md:184: exit code 101 rejected by expect = [0]
+  in lint, mkultra.md:184
+warning: 1 unchecked non-zero exit (--fail-unchecked fails it); first: mkultra.md:258; details: mku why mkultra.md:258
 build failed: 16 tasks, 1 failed, 2 ran, 14 cached  44.9s
 ```
 
@@ -483,7 +483,7 @@ build failed: 16 tasks, 1 failed, 2 ran, 14 cached  44.9s
   On a terminal the time field is right-aligned to the terminal's width,
   and a line too long for that keeps two spaces before the time.
 * `task` is the task's display name: its `name=`, else its heading, else `file:line`.
-  `file:line` is the path of its `kizz.md` relative to the current directory and the line of its opening fence.
+  `file:line` is the path of its `mkultra.md` relative to the current directory and the line of its opening fence.
 * The pass field, `pass N`, follows `file:line` only for a run in pass 2 or later.
   No line narrates the passes; `--explain` does.
 * A step's command is its argument vector joined with spaces, on one line: control characters are escaped,
@@ -513,7 +513,7 @@ because 2 files that the command read were changed by something else while it ra
 By default:
 
 ```text
-build-release  kizz.md:12  uncacheable (2 files)  OK  41.2s
+build-release  mkultra.md:12  uncacheable (2 files)  OK  41.2s
   step 1  cargo build --release  OK  41.2s
 ```
 
@@ -521,7 +521,7 @@ With `--verbose`, the step's `started` line, its step line and its output come f
 and the detail follows the task line:
 
 ```text
-build-release  kizz.md:12  uncacheable (2 files)  OK  41.2s
+build-release  mkultra.md:12  uncacheable (2 files)  OK  41.2s
   ran because:
     the previous run could not be cached: 2 files changed after the command read them:
       `Cargo.lock`: changed by something else while the command ran
@@ -544,7 +544,7 @@ A status is the short status kind alone, or the kind with one count in parenthes
 | `env changed (N variables)` | The environment changed: N variables were added, removed or changed. |
 | `options changed (N options)` | N run options changed, among `cwd`, `stdin`, `capture`, `ignore`, `track`, `timestamps`, `machine` and `untraced`. |
 | `machine changed (N names)` | The machine state that the step names changed: N values. |
-| `always` | The command is marked `always`, its task `cache=never`, or `kizz run --quiet --no-cache` was given. |
+| `always` | The command is marked `always`, its task `cache=never`, or `mku run --quiet --no-cache` was given. |
 | `untraced` | The command runs untraced. |
 | `uncacheable`, `uncacheable (N files)`, `uncacheable (N system calls)` | The previous run could not be cached; the count is of the files that something other than the command changed while it ran, after the command read them, or of the system calls that the tracer does not know. |
 | `failed before` | The task fails again from the cache without running a command. |
@@ -564,7 +564,7 @@ A status is the short status kind alone, or the kind with one count in parenthes
   That count is of the files that the fetch wrote, not of inputs, so it has no kinds.
   The fetch's own line keeps its text, `changed N files (W written, R removed)`.
 * The detail of a status is its reason and its list, as [Explaining decisions](#explaining-decisions) formats it.
-  It is printed only under `--verbose`, by `--explain` and by `kizz why`, never on a progress line.
+  It is printed only under `--verbose`, by `--explain` and by `mku why`, never on a progress line.
 
 #### Times
 
@@ -575,14 +575,14 @@ A status is the short status kind alone, or the kind with one count in parenthes
 * `/ last` is shown only when the two differ by more than 20% of the larger and by more than 1 s.
 * Times read `0.4s`, `41.2s`, `1m12s` or `1h02m`.
   A step time under 0.1 s is left out, with its separator.
-* The time of the `ok:` line is the time kizz spent on those tasks, and the time of the final line is the whole build's.
+* The time of the `ok:` line is the time MKUltra spent on those tasks, and the time of the final line is the whole build's.
 
 #### Streams
 
 * Everything that reports the build goes to standard output, in this order: progress lines, the `ok:` line, failure blocks,
   warning lines and the final line.
-* Standard error holds kizz's own errors and notices: usage and configuration errors, a cache that cannot be used,
-  the notice that kizz waits for the cache lock, the interruption notice, and the questions of `kizz cache reset`.
+* Standard error holds MKUltra's own errors and notices: usage and configuration errors, a cache that cannot be used,
+  the notice that MKUltra waits for the cache lock, the interruption notice, and the questions of `mku cache reset`.
 * The one line of a task program that goes to standard error is a `print(..., debug=True)` line,
   so it is never part of the report of the build or of its machine format.
 
@@ -596,7 +596,7 @@ in the order in which the tasks failed in the last pass.
 Each failure is one block:
 
 ```text
-━━ FAIL lint  kizz.md:180  pass 2  step 2 ━━
+━━ FAIL lint  mkultra.md:180  pass 2  step 2 ━━
 command: cargo clippy --all-targets
 cwd: .
 exit: 101 (expect accepts 0)
@@ -605,7 +605,7 @@ looked for and did not find:
   `Cargo.toml.orig`
 print: lint: starting
 output:
-  … last 40 of 212 lines; full output: kizz why kizz.md:180
+  … last 40 of 212 lines; full output: mku why mkultra.md:180
   <the last 40 lines>
 error: <the Starlark message and stack>
 ```
@@ -640,7 +640,7 @@ error: <the Starlark message and stack>
 Warnings are held and printed after the failure blocks, one line for each kind that occurred, in this order:
 
 ```text
-warning: <N> <kind text>[; first: <file:line>]; details: kizz why <file:line>
+warning: <N> <kind text>[; first: <file:line>]; details: mku why <file:line>
 ```
 
 * unchecked non-zero exits, `(--fail-unchecked fails them)`;
@@ -655,8 +655,8 @@ warning: <N> <kind text>[; first: <file:line>]; details: kizz why <file:line>
 * fetch warnings, from the `"warn"` failure policy;
 * remote modules that changed.
 
-The pointer names the `kizz.md` and line of the first task of that kind, and the kind text is singular when N is 1.
-A warning that belongs to no task, which `kizz why` cannot show, is printed whole, one line each, before the kind lines:
+The pointer names the `mkultra.md` and line of the first task of that kind, and the kind text is singular when N is 1.
+A warning that belongs to no task, which `mku why` cannot show, is printed whole, one line each, before the kind lines:
 discovery warnings, and a target expression that selects no task.
 `--verbose` prints every warning whole under its kind line, each of its lines indented by two spaces; a warning with a list,
 such as the files changed by something else during a run or the connections of a step, is a [detail](#explaining-decisions),
@@ -690,11 +690,11 @@ build succeeded: T tasks, F failed, R ran, C cached[; intermediate failures: N] 
   The line is written to standard error as soon as the call is reached, and is never held:
   it appears neither again under `--verbose`, nor in a failure block, nor in the `print` field of a `failure` record.
   It reads `<task>  <file>:<line>  pass N: <text>`, where `file:line` is the location of the `print()` call,
-  in the `kizz.md` block or in the module that holds it, and `pass N` is always present, `pass 1` included.
+  in the `mkultra.md` block or in the module that holds it, and `pass N` is always present, `pass 1` included.
   A value of several lines gives one such line for each.
-* A debug line is the same with and without `--verbose`, `--quiet`, `--explain`, `--json` and `--output`, in `kizz build`,
-  `kizz run` and `kizz run --quiet`, on a terminal or piped.
-  It is printed each time the call is reached, so once in each pass that runs the task's program, and `kizz run` shows `pass 1`.
+* A debug line is the same with and without `--verbose`, `--quiet`, `--explain`, `--json` and `--output`, in `mku build`,
+  `mku run` and `mku run --quiet`, on a terminal or piped.
+  It is printed each time the call is reached, so once in each pass that runs the task's program, and `mku run` shows `pass 1`.
 * `debug` is in no step key and no stored record, and in the program hash only as part of the source text that holds it.
 * Since 2026-12-16, with `--verbose`, the names that a command looked up follow the step line of a step that ran,
   one line for each name, and then its soft refusals, one line for each with its kind and target.
@@ -718,18 +718,18 @@ build succeeded: T tasks, F failed, R ran, C cached[; intermediate failures: N] 
 
 #### Machine format
 
-`kizz build --json` writes JSON Lines to standard output in place of the text, and nothing else is written there.
-`kizz build --output=<file>` writes the same records to `<file>`, in a directory that exists, when the build ends:
+`mku build --json` writes JSON Lines to standard output in place of the text, and nothing else is written there.
+`mku build --output=<file>` writes the same records to `<file>`, in a directory that exists, when the build ends:
 into `<file>` in place when it exists, or as a new file renamed to `<file>` when it does not, while standard output keeps the text.
 Both options together write the records to both.
-Under `kizz run`, `--output` and `--json` keep their meaning for the [observation report](#observation-reports),
+Under `mku run`, `--output` and `--json` keep their meaning for the [observation report](#observation-reports),
 which is a different document.
 
 Each line is one JSON object with a `type` of `build`, `task`, `step`, `input`, `failure`, `warning` or `summary`.
 The first record is the `build` record and the last is the `summary` record.
 The fields of each type, each list held in one constant in the code that the documentation test reads:
 
-* `build`: `format` (`kizz-build`), `version` (1), `targets`.
+* `build`: `format` (`mkultra-build`), `version` (1), `targets`.
 * `task`: `task`, `file`, `line`, `pass`, `status`, `ok`, `seconds`, `last_seconds`.
 * `step`: `task`, `file`, `line`, `pass`, `step`, `kind`
   (`command` or `fetch`), `command`, `status`, `ok`, `seconds`, `last_seconds`.
@@ -759,18 +759,18 @@ A new field or record type may appear without a new `version`, so the `input` re
 ## Discovery
 
 * Discovery starts in the current working directory and never looks above it.
-* It finds every file named exactly `kizz.md` in that directory and every subdirectory, hidden directories included.
-* It uses a concurrent directory walk of its own, on kizz's worker pool, with all filtering off.
-* It does not consult git or its ignore rules: every `kizz.md` it finds is part of the build.
+* It finds every file named exactly `mkultra.md` in that directory and every subdirectory, hidden directories included.
+* It uses a concurrent directory walk of its own, on MKUltra's worker pool, with all filtering off.
+* It does not consult git or its ignore rules: every `mkultra.md` it finds is part of the build.
 * Other Markdown files are documentation and are never read.
 * Symbolic links to directories are followed, except a link that would make the walk recurse into one of its own parents.
-  Such a link is skipped with a warning, and a `kizz.md` reached through several paths runs once,
+  Such a link is skipped with a warning, and a `mkultra.md` reached through several paths runs once,
   under the first of those paths in sorted order.
 * Files are handled in sorted path order, so discovery is deterministic.
 
 ## Tasks
 
-A task is a fenced code block in a `kizz.md` whose info string is `starlark` followed by targets, task options or both:
+A task is a fenced code block in a `mkultra.md` whose info string is `starlark` followed by targets, task options or both:
 
 ````markdown
 ## Build the library
@@ -785,10 +785,10 @@ if build.rc != 0:
 
 * Target names use letters, digits, `_`, `.` and `-`.
 * After `starlark`, a word with `=` is a task option, and any other word is a target.
-* `name=<name>` names the task, with the characters of a target name, so that `kizz run <name>` can run it.
-  Each name is unique within its `kizz.md`, and a name given to two tasks of one file is a configuration error.
+* `name=<name>` names the task, with the characters of a target name, so that `mku run <name>` can run it.
+  Each name is unique within its `mkultra.md`, and a name given to two tasks of one file is a configuration error.
 * `cache=never` makes every command of the task run on every build, as if each of its `run()` calls had `always = True`.
-* `interactive=true` marks the task interactive, so that its `run()` calls may give a command the terminal under `kizz run`,
+* `interactive=true` marks the task interactive, so that its `run()` calls may give a command the terminal under `mku run`,
   as [Interactive tasks](#interactive-tasks) says.
   It accepts only `true`; any other value, `false` included, is a configuration error.
   It requires `name=` and no targets: with a target, or without a name, it is a configuration error, exit status 2,
@@ -796,13 +796,13 @@ if build.rc != 0:
   So an interactive task is never part of a build.
   A block with `interactive=true` and neither a name nor a target is that configuration error, not the warning below.
 * An unknown option, an option given twice, or a value that the option does not accept is a configuration error.
-* A task with a name and no targets is selected only by `kizz run`, never by `kizz build`.
+* A task with a name and no targets is selected only by `mku run`, never by `mku build`.
 * Task options are not part of the task program, so they change no step key, with one exception:
   `interactive=true` makes every command of the task untraced, and `untraced` is part of the step key,
   so adding or removing it gives each command of the task without `untraced = True` another step key.
-* The nearest heading above the block is the task's heading, and output shows the task as `path/kizz.md:LINE (Heading)`.
-* A task is identified by the absolute path of its `kizz.md` and its position among the task blocks in that file.
-* A `starlark` block with neither targets nor a name is not a task, and kizz warns about it because it is probably a mistake.
+* The nearest heading above the block is the task's heading, and output shows the task as `path/mkultra.md:LINE (Heading)`.
+* A task is identified by the absolute path of its `mkultra.md` and its position among the task blocks in that file.
+* A `starlark` block with neither targets nor a name is not a task, and MKUltra warns about it because it is probably a mistake.
   Its task options are still checked, so a mistake in them is still a configuration error,
   and `interactive=true` in it is the configuration error above.
 * Backtick and tilde fences are both recognized.
@@ -815,7 +815,7 @@ if build.rc != 0:
 ## The task API
 
 Task programs are Starlark, extended with functions for running commands, managing the environment, and reading and writing files.
-Kizz does not run plain lists of commands.
+MKUltra does not run plain lists of commands.
 A task program runs commands, captures their output, inspects their exit codes, and decides what happens next.
 
 ### Language
@@ -839,7 +839,7 @@ result = run(
     env=None,  # extra variables for this run only; a None value removes a variable
     cwd=None,  # directory relative to the task directory; None means the task directory
     capture="split",  # "split": stdout and stderr separately; "merged": one stream in exact order
-    stream=False,  # echo output live under kizz run; never in a build
+    stream=False,  # echo output live under mku run; never in a build
     interactive=False,  # give this command the terminal; only in a task marked interactive=true
     always=False,  # run on every build, even when cached
     untraced=False,  # disable dependency tracing; run once per build
@@ -854,7 +854,7 @@ result = run(
 )
 ```
 
-* Kizz runs the program directly, without a shell.
+* MKUltra runs the program directly, without a shell.
   Use `run("sh", "-c", "...")` when shell features are wanted.
   Since the decision of 2026-12-18, a shell given an inline script, such as `run("sh", "-c", "...")`,
   is an error at task evaluation unless `inline_shell_reason` gives a reason of at least 20 characters;
@@ -868,13 +868,14 @@ result = run(
   Any other value fails the task with an error that names its argument, its index path within the lists, and its type.
   A list or tuple that contains itself, directly or through other lists or tuples, fails the task with an error.
   An expansion that would visit more than 1,000,000 values, counting strings, lists and tuples, fails the task.
-  The step key, the printed command, explanations, `kizz why`, reports and the cache all see the expanded command.
-* A program name without `/` is looked up in the `PATH` of the task environment, never in kizz's own.
-  Every location kizz checks is recorded as a dependency of the step, so a program that appears earlier in `PATH` re-runs the step.
+  The step key, the printed command, explanations, `mku why`, reports and the cache all see the expanded command.
+* A program name without `/` is looked up in the `PATH` of the task environment, never in MKUltra's own.
+  Every location MKUltra checks is recorded as a dependency of the step,
+  so a program that appears earlier in `PATH` re-runs the step.
   If the task environment has no `PATH`, a bare program name is an error that says to set or inherit `PATH`.
 * Output is always captured, except for a command marked `interactive=True`, whose output is never captured; `capture` decides how.
   `merged` sends both streams through one pipe, so the order is exact.
-* `stream = True` echoes the output live under `kizz run` only, unless `kizz run --quiet` is given.
+* `stream = True` echoes the output live under `mku run` only, unless `mku run --quiet` is given.
   A build never shows live output: a step's captured output is shown with `--verbose` and with a failing task's block.
   `stream` is not part of the step key.
 * `interactive = True` gives the command the terminal, under the rules of [Interactive commands](#interactive-commands).
@@ -887,7 +888,7 @@ result = run(
   even when the content is the same, for tools such as `tar` and `zip` that store timestamps.
   See [Cache check](#cache-check).
 * `network` is the step's [network policy](#network-policy-of-commands), decided on 2026-12-13.
-  `False`, the default, denies every IPv4 and IPv6 network call: kizz skips the call, kills the command and stops the build.
+  `False`, the default, denies every IPv4 and IPv6 network call: MKUltra skips the call, kills the command and stops the build.
   Since 2026-12-16 DNS under `False` is the exception: every query is answered REFUSED, recorded and logged, and it does not kill.
   `True` allows any traffic and only records it, as before the decision.
   Since 2026-12-16 its DNS is intercepted and forwarded only to an allowed DNS server,
@@ -901,9 +902,9 @@ result = run(
   Since then `network = True` no longer refuses the resolver sockets: `sockets` decides about them.
   `sockets` is not part of the step key.
 * `stdin`, since the decision of 2026-12-18, is text, bytes, or a `file` from `fs.file()`,
-  which kizz opens as standard input without reading it into memory and records as an input of the step.
+  which MKUltra opens as standard input without reading it into memory and records as an input of the step.
 * `inline_shell_reason`, decided on 2026-12-18, is the reason that a shell with an inline script is right for the step.
-  It is not part of the step key; `kizz why` and verbose output show it.
+  It is not part of the step key; `mku why` and verbose output show it.
 
 ### Interactive commands
 
@@ -924,15 +925,15 @@ result = run(
   Being untraced, such a command's network access is never checked,
   as [Network policy of commands](#network-policy-of-commands) says.
 * `stdin=` together with `interactive = True` is an error that fails the task.
-* The command gets kizz's standard input, output and error, and kizz captures nothing of it.
-  When kizz's standard output or standard error is redirected, the command inherits what kizz has.
-* It stays in kizz's process group and session, as the program of `kizz execute` does:
-  kizz neither moves it into a group of its own nor calls `tcsetpgrp`.
-  When kizz runs in the terminal's foreground, so does the command; a kizz in the background gives a command in the background,
-  which the terminal stops when it reads, as any job.
-* Signals reach it as they reach the program of `kizz execute`, as [Interactive tasks](#interactive-tasks) says.
+* The command gets MKUltra's standard input, output and error, and MKUltra captures nothing of it.
+  When MKUltra's standard output or standard error is redirected, the command inherits what MKUltra has.
+* It stays in MKUltra's process group and session, as the program of `mku execute` does:
+  MKUltra neither moves it into a group of its own nor calls `tcsetpgrp`.
+  When MKUltra runs in the terminal's foreground, so does the command;
+  an MKUltra in the background gives a command in the background, which the terminal stops when it reads, as any job.
+* Signals reach it as they reach the program of `mku execute`, as [Interactive tasks](#interactive-tasks) says.
 * It is untraced, as every command of its task: the untraced runner keeps the terminal for it,
-  and it is recorded with no observed accesses, so that `kizz why` shows it.
+  and it is recorded with no observed accesses, so that `mku why` shows it.
 * It is never cached: it runs every time its `run()` is reached.
 * Its result has empty output in the shape that `capture` gives: `stdout` and `stderr` with `"split"`, `output` with `"merged"`,
   each the empty string.
@@ -940,7 +941,7 @@ result = run(
 * `stream`, `always` and `untraced` change nothing for it and are no error.
   `env`, `cwd`, `expect`, `timestamps` and `machine` work as for any command, and `network`,
   `ignore` and `track` as for any untraced command: its network access is never checked.
-* It differs from `stream = True`, which shows the output live while kizz captures it from a pipe:
+* It differs from `stream = True`, which shows the output live while MKUltra captures it from a pipe:
   an interactive command sees a terminal, reads what the user types, and nothing of it is captured or stored.
 
 ### Exit codes and failure
@@ -950,28 +951,28 @@ The task program decides whether an exit code matters, which codes are acceptabl
 
 * With `expect = None`, the default, `run()` always returns and the program inspects `rc`.
 * With `expect = [0, 1]`, the task fails when the exit code is not in the list or a signal killed the process.
-  Kizz then shows the command, its exit status and its captured output in the task's [failure block](#failures).
+  MKUltra then shows the command, its exit status and its captured output in the task's [failure block](#failures).
 * `fail()` fails the task explicitly.
 * A command's non-zero exit or signal is unchecked when its `run()` has no `expect` and the program never checks the result.
   The program checks a result by reading its `rc` or `signal`, as an attribute or with `getattr`, or by encoding it.
   Reading only the result's output or `cached` does not check it.
   `json.encode` and `fs.write_json` encode a result as an object of its attributes and their values.
   Encoding a result checks it: its exit status then leaves the program on purpose, for example in a file for a later step.
-* Once the build settles, kizz warns about each unchecked command in the results that stand.
+* Once the build settles, MKUltra warns about each unchecked command in the results that stand.
   The results that stand are those of each task's latest run or replay in the build.
   A task that runs again in a later pass replaces its earlier results, so a superseded result never warns.
   Each warning names the task, the command and how it ended, and is printed once, among the [warnings](#warnings) of the build.
   A result replayed from the cache of an earlier build warns again, and the warning says that it came from the cache.
   A build that does not settle, or that is interrupted, warns about no unchecked command.
-* `kizz build --fail-unchecked` turns that warning into a task failure when the task program ends.
-  Kizz then shows the command, its exit status and its captured output in the task's [failure block](#failures),
+* `mku build --fail-unchecked` turns that warning into a task failure when the task program ends.
+  MKUltra then shows the command, its exit status and its captured output in the task's [failure block](#failures),
   as for an unexpected exit.
   As for any failed task, a failure that a later pass replaced does not fail the build.
 
 ### Captured output is cached and becomes a dependency
 
 A step's exit status and captured output are stored with its cache entry.
-On a cache hit, kizz returns them to the program exactly as recorded,
+On a cache hit, MKUltra returns them to the program exactly as recorded,
 so the program makes the same decisions without re-running the command.
 
 Captured output can be passed to a later step, captured and then sent rather than piped: as arguments, as `stdin`,
@@ -983,9 +984,9 @@ When it changes, exactly the consuming steps run again.
 ### Explicit untraced execution
 
 `run(..., untraced = True)` is an explicit exception for commands that must use ptrace themselves,
-including kizz's own tracer and end-to-end tests.
+including MKUltra's own tracer and end-to-end tests.
 Linux permits only one ptrace tracer per process.
-It runs without ptrace or kizz's seccomp filter, once per build, without a cache check even if `always` is false.
+It runs without ptrace or MKUltra's seccomp filter, once per build, without a cache check even if `always` is false.
 Later passes return that build's result, but another build always runs the command again.
 The stored result is marked incomplete and cannot be reused as a cache hit.
 Only the engine's program lookup is observed; command dependencies and writes are not learned.
@@ -1001,7 +1002,7 @@ It leads a private process group, which receives forwarded signals, a cancellati
 and a kill after the cancellation grace period.
 Remaining group members are killed when the child exits.
 The group leader is kept unreaped until cleanup, so a reused ID cannot be signalled.
-Only the direct child is configured to die if kizz dies abruptly.
+Only the direct child is configured to die if MKUltra dies abruptly.
 No cleanup then signals the group, so other descendants can survive, including those that stayed in the original group.
 Cancellation escalation kills both the original group and the direct child, even if it changed groups.
 After the direct child ends, stdin is closed and output is drained for at most one second or until cancellation.
@@ -1009,8 +1010,8 @@ Any output pipes still open are closed, and the report marks output as possibly 
 An explicit untraced step gets no incomplete-trace warning; its report still records the disabled tracing.
 Every command of an [interactive task](#interactive-tasks) runs this way, marked `untraced` or not.
 An [interactive command](#interactive-commands) is the one untraced command that keeps the terminal:
-the untraced runner then gives it kizz's standard input, output and error, captures nothing,
-and leaves it in kizz's process group and session, as a command that keeps the terminal runs under the tracer,
+the untraced runner then gives it MKUltra's standard input, output and error, captures nothing,
+and leaves it in MKUltra's process group and session, as a command that keeps the terminal runs under the tracer,
 so a forwarded signal reaches it and the terminal's own signals reach it directly.
 Every other untraced command has captured standard streams and a private process group, as above.
 Commands must keep their descendants in the group and wait for the work whose status matters.
@@ -1049,23 +1050,23 @@ Paths are relative to the task directory; absolute paths and paths outside the t
   and `fs.write_json(path, value, indent = 2)` writes stable JSON with a trailing newline.
 * `fs.exists(path)`, `fs.list(path = ".")` (sorted names) and `fs.glob(pattern)` (sorted matches) inspect the file system.
 * Since the decision of 2026-12-18, `fs.executable(path)` says whether the path, following symbolic links,
-  is a regular file that kizz may execute; it is recorded like `fs.exists`.
+  is a regular file that MKUltra may execute; it is recorded like `fs.exists`.
 * Since the decision of 2026-12-18, `fs.file(path)` returns a `file` value for a path, without checking or recording it.
   Every path-taking parameter, `fs.read`, `fs.write`, `fs.read_json`, `fs.write_json`, `fs.exists`, `fs.executable`, `fs.list`,
   `fs.file`, `env.load_file`, `env.read`, `to` of `fetch()`, and `cwd` and `stdin` of `run()`, also accepts a `file`.
 * Writes happen only when the content differs, so unchanged files keep their timestamps.
   A write that changes a file counts as work in its pass, as a command that runs does, so another pass follows.
-  Kizz records the task as the file's last writer, for the learned order and for explanations; a write to a device is no output,
+  MKUltra records the task as the file's last writer, for the learned order and for explanations; a write to a device is no output,
   changes no file and makes no last writer ([Database](#database)).
-* A task program may not write the preload file of the directory where kizz runs, `.kizz.json`: kizz owns it.
+* A task program may not write the preload file of the directory where MKUltra runs, `.mkultra.json`: MKUltra owns it.
   `fs.write()`, `fs.write_json()` and every other task-program write, creation or removal of it, `fetch()` and its mirrors included,
   fail the task at that call, before anything is written, even when the file already holds exactly the text;
   see [Never a dependency](#never-a-dependency).
 
 The task program runs on every build, so its own reads always see current data.
-Kizz still records every file access the program makes, including missing files and directory listings,
+MKUltra still records every file access the program makes, including missing files and directory listings,
 and uses those records for task ordering, the dependency graph and explanations,
-except the accesses to the preload file of the directory where kizz runs, which is [never a dependency](#never-a-dependency).
+except the accesses to the preload file of the directory where MKUltra runs, which is [never a dependency](#never-a-dependency).
 Whatever the program derives from its reads reaches commands through arguments, `stdin`, the environment or files,
 and is tracked there.
 
@@ -1075,12 +1076,12 @@ and is tracked there.
 got = fetch(
     "https://example.com/tools/schema.json",  # the source URL
     "build/schema.json",  # the destination, relative to the task directory
-    ttl=0,  # seconds after a successful check during which kizz does not check again
+    ttl=0,  # seconds after a successful check during which MKUltra does not check again
     on_failure="fail",  # "fail", "warn" or "reuse" when upstream gives no answer
     sha256=None,  # the SHA-256 hash that a single file must have; makes the source immutable
     headers=None,  # extra request headers, for https and http only
     match=None,  # for a tree: the patterns of the files to mirror
-    vendor=False,  # for a tree: keep the mirror's record in .kizz.vendor, for a committed mirror
+    vendor=False,  # for a tree: keep the mirror's record in .mkultra.vendor, for a committed mirror
 )
 ```
 
@@ -1088,7 +1089,7 @@ got = fetch(
   through the [fetch store](#the-fetch-store).
 * It works in a task and while a module loads, as `fs` does.
 * It writes as `fs.write` does: only when the content differs, and the task becomes the last writer of what it writes.
-  Like `fs.write`, it may not write or remove the run directory's `.kizz.json` ([Never a dependency](#never-a-dependency)).
+  Like `fs.write`, it may not write or remove the run directory's `.mkultra.json` ([Never a dependency](#never-a-dependency)).
 * It is not a step: it has no step key and is not traced.
   Commands see its results through the files that it writes.
 * Its options are Starlark values, such as `env.caller()` gives; `${VAR}` in its URL is not expanded.
@@ -1101,7 +1102,7 @@ got = fetch(
 * `load("path/to/lib.star", "name")` imports from a Starlark module file.
   The path is relative to the loading file, and absolute paths are allowed.
 * A `load` target with a scheme, such as `git+https://host/org/lib.git//build/common.star?ref=v3`,
-  is a [remote module](#remote-modules): kizz fetches it through the [fetch store](#the-fetch-store) before the program runs.
+  is a [remote module](#remote-modules): MKUltra fetches it through the [fetch store](#the-fetch-store) before the program runs.
   Its URL fragment can carry the options `ttl` and `on_failure`, as [Fragment options](#fragment-options) says.
 * Functions from modules act on the task that calls them: their `run()`, `env` and `fs` calls belong to that task.
 * Calling `run()` while a module is being loaded, outside any task, is an error.
@@ -1110,17 +1111,17 @@ got = fetch(
 
 ### The standard library
 
-The repository's `stdlib/` directory holds reusable Starlark scripts, so that kizz itself stays unaware of services
+The repository's `stdlib/` directory holds reusable Starlark scripts, so that MKUltra itself stays unaware of services
 (decision record, "Service knowledge").
 
-* Each script is built only on kizz's generic primitives and the Starlark language; none needs a builtin of its own.
+* Each script is built only on MKUltra's generic primitives and the Starlark language; none needs a builtin of its own.
 * `stdlib/service/` holds scripts for services;
   `stdlib/service/github.star` reads GitHub's Meta API with `fetch()` and `fs.read_json()`,
   and turns its address blocks into [CIDR rules](#decision-record) for `network`.
   Scripts for languages and other common things come later, in directories of their own.
 * A project loads a script like any module: by local path,
   such as `load("../stdlib/service/github.star", ...)` from a file under `build/`, or as a remote module URL.
-  Kizz does not embed it in the binary.
+  MKUltra does not embed it in the binary.
 * `stdlib/README.md` describes each script and its functions.
 * Every file under `stdlib/` is licensed under Apache-2.0
   (decision record, "Standard library license"),
@@ -1130,14 +1131,14 @@ The repository's `stdlib/` directory holds reusable Starlark scripts, so that ki
 
 These members of `task` describe the running task:
 
-* `task.dir`: the directory of its `kizz.md`, the task directory
-* `task.file`: the absolute path of its `kizz.md`
+* `task.dir`: the directory of its `mkultra.md`, the task directory
+* `task.file`: the absolute path of its `mkultra.md`
 * `task.line`: the line of the block's opening fence, counting from 1
 * `task.name`: the name that its `name=` option gives, or `None`
 * `task.heading`: the nearest heading above the block, or `None`
 * `task.targets`: the targets on the block
 * `task.selected`: the requested targets that selected the task
-* `task.args`: the task's arguments, as a list of strings, which is empty under `kizz build`
+* `task.args`: the task's arguments, as a list of strings, which is empty under `mku build`
 
 `task.name` was the heading before tasks had names; the heading is now `task.heading`.
 The arguments are not part of the task program hash: they reach commands only through what the program does with them.
@@ -1189,7 +1190,7 @@ def go_build(package, output, version):
 
 The core never starts a process itself and knows nothing about system calls.
 It asks a tracer to run one command with an exact program, arguments, environment, working directory and `stdin`.
-A request can instead let the command keep kizz's standard streams and process group, and the caller can forward signals to it.
+A request can instead let the command keep MKUltra's standard streams and process group, and the caller can forward signals to it.
 The tracer returns the exit status, the captured output, and every path the process tree touched, with how it touched it.
 A request can also ask for the process tree, which [Processes and outcomes](#processes-and-outcomes) describes.
 Through the same interface, the core reads what the standard library cannot: the extended attributes of a path,
@@ -1200,10 +1201,10 @@ and the result carries the first denial of the run, as [Enforcement in the trace
 Version 1 has one tracer, for Linux, and tests use a fake one.
 Nothing in the core changes when the tracer does.
 Fetching keeps the same boundary.
-The core never opens a connection and never starts a process to fetch: it asks a fetcher, through the interface of `kizz-fetch`.
-The git fetcher in `kizz-fetch-net` starts the `git` helper, never the core.
-Name lookups keep the boundary too: the core asks the resolvers of the `kizz-resolve` interface,
-and only the binary wires in `kizz-dns`.
+The core never opens a connection and never starts a process to fetch: it asks a fetcher, through the interface of `mkultra-fetch`.
+The git fetcher in `mkultra-fetch-net` starts the `git` helper, never the core.
+Name lookups keep the boundary too: the core asks the resolvers of the `mkultra-resolve` interface,
+and only the binary wires in `mkultra-dns`.
 
 ### The Linux tracer
 
@@ -1212,16 +1213,16 @@ and only the binary wires in `kizz-dns`.
   and lets everything else run at full speed.
   Seccomp alone cannot read path arguments or see results, so `ptrace` reads the path at entry and the result at exit.
 * It follows the whole process tree, including threads, forks and `exec`, and the traced processes are killed
-  if kizz dies (`PTRACE_O_EXITKILL`).
+  if MKUltra dies (`PTRACE_O_EXITKILL`).
 * A command of a build runs in a process group of its own, with pipes or `/dev/null` as its standard streams.
-  A terminal's Ctrl-C then reaches only kizz, which interrupts the command exactly once.
-* A command that keeps the terminal, as `kizz execute` runs it, uses kizz's standard input, output and error directly.
-  It stays in kizz's process group and session, so the terminal's input and signals reach it as they would without kizz.
-  Kizz captures none of its output.
+  A terminal's Ctrl-C then reaches only MKUltra, which interrupts the command exactly once.
+* A command that keeps the terminal, as `mku execute` runs it, uses MKUltra's standard input, output and error directly.
+  It stays in MKUltra's process group and session, so the terminal's input and signals reach it as they would without MKUltra.
+  MKUltra captures none of its output.
   An [interactive command](#interactive-commands) keeps the terminal the same way, but through the untraced runner,
   because every command of an interactive task is untraced.
-* Every command starts with an empty signal mask and the default action for `SIGPIPE`, which kizz itself ignores.
-  A command of a build also starts with the default action for `SIGINT`, even when kizz inherited it ignored,
+* Every command starts with an empty signal mask and the default action for `SIGPIPE`, which MKUltra itself ignores.
+  A command of a build also starts with the default action for `SIGINT`, even when MKUltra inherited it ignored,
   for example as a background job of a shell without job control: cancellation interrupts the command with `SIGINT`.
   A command that keeps the terminal inherits an ignored `SIGINT`, as every other ignored signal.
 * Under `ptrace`, a signal that ends a process starts the process's exit only once the tracer delivers it to a thread.
@@ -1230,7 +1231,7 @@ and only the binary wires in `kizz-dns`.
   whose default action ends the process and that the process neither catches nor ignores.
   At an `exec` of that process, which proves the signal was dropped, it sends the signal again before the new program runs,
   so cancellation's interrupt is never lost.
-* A signal that kizz forwards goes to the command's first process while it lives, and then to each process still running.
+* A signal that MKUltra forwards goes to the command's first process while it lives, and then to each process still running.
 * The tracer resumes a process that a stop signal stopped, since it cannot tell when `SIGCONT` would end the stop.
 * At each `exec` it also records what the kernel loads without another system call: the interpreter on a `#!` line,
   the interpreters of interpreters that are scripts themselves,
@@ -1248,7 +1249,7 @@ and only the binary wires in `kizz-dns`.
 * `io_uring_setup` fails with `ENOSYS`, so programs fall back to ordinary system calls,
   because `io_uring` operations would bypass the filter.
 * System calls made through a non-native interface
-  (32-bit `int 0x80` or x32) mark the run as incompletely traced: the result is not cached and kizz warns loudly.
+  (32-bit `int 0x80` or x32) mark the run as incompletely traced: the result is not cached and MKUltra warns loudly.
   Under `network = False` or a list, a non-native socket call is a denial instead,
   as [Enforcement in the tracer](#enforcement-in-the-tracer) says.
 * Paths are reported as absolute paths with `.` components and repeated separators removed.
@@ -1256,7 +1257,7 @@ and only the binary wires in `kizz-dns`.
 * x86_64 comes first; aarch64 is a later extension.
 * Each tracked call costs two stops.
   Riker, which uses the same approach, added a preload library to avoid stops for common calls.
-  Kizz measures first, and any fast path sits behind the tracer boundary.
+  MKUltra measures first, and any fast path sits behind the tracer boundary.
 
 Tracked system calls, by x86_64 name:
 
@@ -1298,7 +1299,7 @@ as [DNS interception](#dns-interception) says.
 Since the decision of 2026-12-18, the tracer also applies the request's socket access to the Unix destinations of those calls,
 in every `network` mode, refusing softly one that is not allowed,
 and it follows `bind` so that a socket that the command's own tree bound is always allowed;
-the resolver sockets are refused only for `kizz execute`.
+the resolver sockets are refused only for `mku execute`.
 This is the tracer's one write to tracee memory: it rewrites a destination or source address, same family and length,
 through `/proc/<pid>/mem`, and restores the original bytes at the call's exit.
 
@@ -1311,15 +1312,15 @@ System calls that mark the run as incompletely traced, by x86_64 name:
 * mount namespaces: `unshare`, `setns`, `clone` and `clone3`
 * other uses of a path: `uselib`, `acct`, `quotactl`, `quotactl_fd`, `swapon` and `swapoff`
 
-The first four groups can change what a path means, so the paths kizz recorded may not be the ones the command used.
-The last group uses a path in ways that kizz does not record: loading a library, writing process accounting,
+The first four groups can change what a path means, so the paths MKUltra recorded may not be the ones the command used.
+The last group uses a path in ways that MKUltra does not record: loading a library, writing process accounting,
 and managing disk quotas or swap space.
 A process that makes one of them marks the run when it makes the call, whether or not the call succeeds.
 `unshare`, `clone` and `clone3` count only with the flag for a new mount namespace, `CLONE_NEWNS`,
 and `setns` only when it can enter a mount namespace: with that flag, or with no namespace type.
-The result is not cached, and kizz warns loudly and names the call.
+The result is not cached, and MKUltra warns loudly and names the call.
 
-Kizz needs Linux 5.4 or later: the tracer collects its first process by descriptor (`pidfd_open` and `waitid` with `P_PIDFD`).
+MKUltra needs Linux 5.4 or later: the tracer collects its first process by descriptor (`pidfd_open` and `waitid` with `P_PIDFD`).
 Since the decision of 2026-12-18, a `sockets` pattern list resolves socket paths with `openat2`, from Linux 5.6;
 on an older kernel every socket path under a list is refused softly.
 The own-socket rule records a bound socket only after the tracer copies it with `pidfd_getfd`, also from Linux 5.6;
@@ -1330,9 +1331,9 @@ so a file-system operation that none of the named calls makes is not recorded.
 Any other native number is an unknown system call, which a newer kernel may have given a meaning the tracer cannot judge.
 The filter stops for it, and the tracer reports its number when a process makes it, then lets the call run.
 By default, a run that makes an unknown system call is treated as incompletely traced: its result is not cached.
-`kizz build --cache-unknown-syscalls` caches such a result anyway.
-Either way, kizz warns, naming the command and each unknown call by number, among the [warnings](#warnings) of the build;
-`kizz why` lists the unknown calls of each step that made any.
+`mku build --cache-unknown-syscalls` caches such a result anyway.
+Either way, MKUltra warns, naming the command and each unknown call by number, among the [warnings](#warnings) of the build;
+`mku why` lists the unknown calls of each step that made any.
 The option is not part of the step key, so a result cached with it is reused by later builds with or without it,
 until something that the step recorded changes.
 
@@ -1340,7 +1341,7 @@ until something that the step recorded changes.
 
 A request can ask the tracer for the process tree of the run, besides the combined accesses that builds record.
 Builds never ask for it, so they record and compare exactly what they did before.
-`kizz execute` asks for it, and so does `kizz run` when it writes a report.
+`mku execute` asks for it, and so does `mku run` when it writes a report.
 Neither the tree nor its outcomes are stored in the cache.
 
 * Each traced process is a thread group: its threads fold into it.
@@ -1351,7 +1352,7 @@ Neither the tree nor its outcomes are stored in the cache.
 * A program is the path that an `exec` named, resolved as its observation is, with the arguments that the call passed.
 * A process created by a fork, a vfork or a clone first runs its creator's program, which it lists as inherited.
 * An inherited program is listed only when something is attributed to it.
-* When the command cannot start, its process lists the program that kizz tried to start, without a status.
+* When the command cannot start, its process lists the program that MKUltra tried to start, without a status.
 
 Everything the tree records belongs to the program that its process ran when the call was made.
 A successful `exec` belongs to the program that it starts: that program's own path, its interpreters and its ELF loader.
@@ -1367,7 +1368,7 @@ The tree lists every reason that the trace is incomplete, each with its program,
 
 ### What is recorded
 
-For each step, kizz records every path the command touched, combining the kinds of access for each path:
+For each step, MKUltra records every path the command touched, combining the kinds of access for each path:
 
 * read: content was read
 * probe: existence or metadata was checked, including lookups that found nothing
@@ -1380,7 +1381,7 @@ The cache check keeps these combined kinds with each difference that it finds,
 and the explanation stores them with each changed input,
 so an explanation names [how the command used each changed path](#access-kinds-of-a-changed-input).
 
-When the command finishes, kizz records the state of every touched path, concurrently.
+When the command finishes, MKUltra records the state of every touched path, concurrently.
 The next cache check compares the current state with that recorded state, so a file a step writes and then reads,
 or a temporary file it creates and removes, needs no special handling.
 
@@ -1395,8 +1396,8 @@ the file's metadata and content hash at that moment: its content before the writ
 When the command finishes, a file whose state then differs from its first-read metadata is either a race or a self-written input,
 as [Results that are not cached](#results-that-are-not-cached) says.
 Directory listings are compared by their final state only.
-The listing of the directory where kizz runs, both the recorded one and the one a check compares with it,
-leaves out the entry of the preload file `.kizz.json`, which is [never a dependency](#never-a-dependency).
+The listing of the directory where MKUltra runs, both the recorded one and the one a check compares with it,
+leaves out the entry of the preload file `.mkultra.json`, which is [never a dependency](#never-a-dependency).
 Since the decision of 2026-12-18, a file given as `stdin` is recorded as a read of the command, with its first-read state,
 and the step record also stores the Unix sockets that the run refused, as an optional appended field.
 
@@ -1406,7 +1407,7 @@ and the step record also stores the Unix sockets that the run refused, as an opt
 * Regular file that was read, including a program that was run: size, modification and change times in nanoseconds, inode, device,
   mode (its type and permission bits) and owner (user and group), plus a BLAKE3 hash of its content.
 * Any other regular file, such as one that was only checked or only written: that the command touched it, and the same metadata.
-  Kizz never hashes it.
+  MKUltra never hashes it.
 * Directory: its mode, owner, and modification and change times.
   When listed, also a hash of its entry names and types in the order the file system returned them,
   plus the entries themselves when there are not too many
@@ -1416,25 +1417,25 @@ and the step record also stores the Unix sockets that the run refused, as an opt
 * A path whose extended attributes were read or listed also records them: their names and a hash of each value,
   for the path itself and, for a symbolic link, for what it points to.
 * Device, FIFO or socket: type only.
-* Anything under `/proc` or `/sys`: recorded so explanations and `kizz why` show the access,
-  but never compared when kizz checks the cache unless the user tracks it, as described below.
+* Anything under `/proc` or `/sys`: recorded so explanations and `mku why` show the access,
+  but never compared when MKUltra checks the cache unless the user tracks it, as described below.
 
 ### `/proc` and `/sys`
 
 These are kernel interfaces, not files, and many of them change on every read.
-Kizz records every access to them, so it is known that a command used them, but by default they never invalidate the cache.
+MKUltra records every access to them, so it is known that a command used them, but by default they never invalidate the cache.
 The user decides which ones are meaningful: `run(..., track = [...])` lists `/proc` and `/sys` files,
 using the same pattern forms as `ignore`, whose content then counts as an input of that step.
-Kizz hashes a tracked file when it records the step and reads it again when it checks the cache, so a change re-runs the step.
-Per-process paths such as `/proc/self` describe kizz when it checks the cache rather than the command,
+MKUltra hashes a tracked file when it records the step and reads it again when it checks the cache, so a change re-runs the step.
+Per-process paths such as `/proc/self` describe MKUltra when it checks the cache rather than the command,
 so tracking them is rarely meaningful.
 `track` patterns are part of the step's cache key.
 
 ### Machine state
 
 The state of the machine, and the process state that a command inherits, can change what the command does.
-Kizz never compares it by itself: it observes it when a command starts and records it with the step,
-and `kizz why` shows the parts that a step names, and every part with `--verbose`.
+MKUltra never compares it by itself: it observes it when a command starts and records it with the step,
+and `mku why` shows the parts that a step names, and every part with `--verbose`.
 `run(..., machine = [...])` names the parts that count as an input of the step:
 
 * `kernel`: the kernel release and version
@@ -1451,9 +1452,9 @@ The names are part of the step's cache key, and an unknown name fails the task.
 The host name, the credentials, the umask, the machine architecture and the CPU model are not per step:
 they are the [cache identity](#cache-identity).
 
-### Behavior kizz cannot see
+### Behavior MKUltra cannot see
 
-Kizz assumes a command does nothing it cannot observe: no dependence on time, randomness, the network, process IDs,
+MKUltra assumes a command does nothing it cannot observe: no dependence on time, randomness, the network, process IDs,
 or anything else that is not a file access.
 When the user knows a command breaks that assumption, for example because it may download something,
 they mark it with `always = True`.
@@ -1461,19 +1462,19 @@ The command then runs on every build, and its dependencies are still recorded.
 If it does not change anything another step depends on, the cost is time, not correctness: dependent steps compare content hashes,
 find nothing changed, and stay cached.
 This assumption is about commands.
-Kizz's own network access, for remote modules and `fetch()`, is no such behavior: kizz performs it,
+MKUltra's own network access, for remote modules and `fetch()`, is no such behavior: MKUltra performs it,
 checks it and stores what it gets, as [Network assets](#network-assets) says.
 
-Kizz detects connections to the network and to Unix sockets, because what comes back is an input it cannot see.
+MKUltra detects connections to the network and to Unix sockets, because what comes back is an input it cannot see.
 Since the decision of 2026-12-13, a command's IPv4 and IPv6 network access is governed by its `network` argument,
 as [Network policy of commands](#network-policy-of-commands) says: by default it is denied,
 and `network = True` allows it and only records it.
-Unix socket connections are not governed: kizz warns once per step when it sees them,
+Unix socket connections are not governed: MKUltra warns once per step when it sees them,
 naming the destinations supplied to the system calls.
 An IP destination can appear even when a call fails or only selects a route, including when its supplied port is zero.
 `network = True` acknowledges expected Unix socket activity and suppresses this warning; `network = False` and a list do not.
 The option does not change the step key.
-A result with Unix socket connections is still cached, and `kizz why` lists the step's connections.
+A result with Unix socket connections is still cached, and `mku why` lists the step's connections.
 Since the decision of 2026-12-18, Unix socket connections are governed by the step's `sockets` argument,
 and the Unix socket warning above and the acknowledgment by `network = True` no longer exist:
 a socket that `sockets` does not allow is refused softly and reported, and an allowed one is recorded and cached without a warning.
@@ -1482,56 +1483,56 @@ it is a [detail](#explaining-decisions): the command, the count of its targets a
 then each address or socket on its own line, indented by two spaces.
 The warning for files changed by something else during a run has the same form: the reason with the count of files, ended with `:`,
 then each file in backticks on its own line.
-Kizz warns when the command runs, not on a later cache hit.
-Kizz also assumes that a command has no effect outside the files it writes.
+MKUltra warns when the command runs, not on a later cache hit.
+MKUltra also assumes that a command has no effect outside the files it writes.
 A cache hit does not repeat an upload, a database update or a notification,
 so a command whose effect must happen on every build is marked `always` as well.
 Devices, FIFOs and sockets are compared by type only, never by what they deliver or by the service behind them.
 
 ### User exceptions
 
-The user, never kizz, decides what to leave out, except for the one exception below that kizz always makes.
+The user, never MKUltra, decides what to leave out, except for the one exception below that MKUltra always makes.
 `run(..., ignore = [...])` takes a list of patterns, and matching paths are not recorded for that step.
-Kizz also omits matching children from directory listings when recording and checking a step.
+MKUltra also omits matching children from directory listings when recording and checking a step.
 A pattern is a path, a glob, or a regular expression prefixed with `re:`, matched against absolute paths.
 Relative globs are anchored at the task directory, and a leading `~/` means the caller's home directory.
 Starlark variables make reusable sets, such as `GO_CACHE = ["~/.cache/go-build/**"]`.
-Ignore patterns are part of the step's cache key, and `kizz why` reports how many accesses each step ignored.
-Kizz adds one exception of its own, which no pattern and no option turns on or off:
-the preload file of the directory where kizz runs is [never a dependency](#never-a-dependency),
+Ignore patterns are part of the step's cache key, and `mku why` reports how many accesses each step ignored.
+MKUltra adds one exception of its own, which no pattern and no option turns on or off:
+the preload file of the directory where MKUltra runs is [never a dependency](#never-a-dependency),
 and its dropped accesses count with the ignored ones.
-Kizz adds no other exception.
+MKUltra adds no other exception.
 
 ## Cache
 
 ### Location
 
-* The cache is `KIZZ_CACHE_DIR` when set, otherwise `$XDG_CACHE_HOME/kizz`, otherwise `~/.cache/kizz`.
+* The cache is `MKULTRA_CACHE_DIR` when set, otherwise `$XDG_CACHE_HOME/mkultra`, otherwise `~/.cache/mkultra`.
 * One cache serves every build on the machine, wherever it starts.
-* Cache keys use the absolute directory of each task, not the directory kizz was started in.
-  Running `kizz build ci` deep in a tree and then again four directories up reuses the results already built below.
+* Cache keys use the absolute directory of each task, not the directory MKUltra was started in.
+  Running `mku build ci` deep in a tree and then again four directories up reuses the results already built below.
 * Moving a project to a new path means building it again; keys that survive a move need output restoration,
   which is a later extension.
-* The cache only grows during builds; `kizz cache` cleans it up and `kizz cache optimize` compacts it,
+* The cache only grows during builds; `mku cache` cleans it up and `mku cache optimize` compacts it,
   as described in [Cleaning up the cache](#cleaning-up-the-cache).
 * The cache directory holds the canonical database `db/`, the fetched content `fetch/`, the restorable outputs `outputs/`,
-  the lock file `kizz.lock`, and, for [cache clones](#cache-clones), the directory `clones/` and the lock file `clones.lock`.
+  the lock file `mkultra.lock`, and, for [cache clones](#cache-clones), the directory `clones/` and the lock file `clones.lock`.
 
 ### Cache identity
 
 The cache is not portable: it belongs to the machine and the user that created it.
-When kizz creates the database, it stamps it with the host name, the credentials
+When MKUltra creates the database, it stamps it with the host name, the credentials
 (the effective user and group and the supplementary groups), the umask, the machine architecture and the CPU model.
 Every later command that uses the cache compares the stamp with the current values.
-If any of them differs, kizz refuses to use the cache, names each value that differs, and exits with status 2.
-`kizz cache reset --all` still wipes such a cache, and the next build stamps the new one; another cache, set with `KIZZ_CACHE_DIR`,
-avoids the conflict.
+If any of them differs, MKUltra refuses to use the cache, names each value that differs, and exits with status 2.
+`mku cache reset --all` still wipes such a cache, and the next build stamps the new one; another cache,
+set with `MKULTRA_CACHE_DIR`, avoids the conflict.
 The kernel, resource limits, memory and the rest of the machine state are per step; see [Machine state](#machine-state).
 
 ### Database
 
 The cache is a key-value store: SurrealKV, embedded, in the `db` directory of the cache, the canonical database.
-Each `kizz build` and `kizz run` works on a [clone](#cache-clones) of it and merges its changes back.
+Each `mku build` and `mku run` works on a [clone](#cache-clones) of it and merges its changes back.
 Records are CBOR, encoded with `minicbor`; CBOR stores binary data such as hashes and captured output directly.
 The store holds these records:
 
@@ -1540,19 +1541,19 @@ The store holds these records:
   with the access kinds of each changed input and the old and new values of each change, and the self-written inputs of the run,
   sorted by path, each with whether its content changed (yes, no, or not compared, for a race file)
 * step positions: the step key each task used last time at each step position,
-  so kizz can explain what changed when the key itself changed
+  so MKUltra can explain what changed when the key itself changed
 * task records: the task program hash, a summary of the task's last run, and the fetches of that run, for explanations
 * last writers: for each path, the step or the task program that wrote it most recently.
-  The preload file of the directory where kizz runs has no entry, because it is [never a dependency](#never-a-dependency).
+  The preload file of the directory where MKUltra runs has no entry, because it is [never a dependency](#never-a-dependency).
   A write to a device, a character or block device such as `/dev/tty`, `/dev/null` or `/dev/pts/0`, is no output.
-  Kizz judges that by the file type the system reports for the path when it records the write, not by the path's name;
+  MKUltra judges that by the file type the system reports for the path when it records the write, not by the path's name;
   a path that is gone by then is no device.
-  The write stays an access in the step record, so the observation report and `kizz why` show it,
+  The write stays an access in the step record, so the observation report and `mku why` show it,
   but it never makes a last-writer entry, a learned-order edge, or a file change that gives the build another pass,
-  and so `kizz cache reset` has nothing of it to count or remove.
+  and so `mku cache reset` has nothing of it to count or remove.
 * learned order: for each task and target expression, the tasks whose outputs it consumed.
   Named runs can learn an order separately from builds.
-  No edge comes from the preload file of the directory where kizz runs, because it is [never a dependency](#never-a-dependency).
+  No edge comes from the preload file of the directory where MKUltra runs, because it is [never a dependency](#never-a-dependency).
 * source records, by canonical URL: what the fetch store holds for each source, as [The fetch store](#the-fetch-store) says
 * destination records, by the absolute directory of a mirror that is not vendored: its source, the files it wrote with their hashes,
   and the directories it created
@@ -1561,12 +1562,12 @@ The store holds these records:
   again for the interactive flag of a step key, and for the stamps of cache clones and the step metadata
 * the cache identity: the stamp of the machine and user that the cache belongs to
 * the generation, `meta/generation`: a UUIDv7 written when the database is created,
-  so a new one after `kizz cache reset --all` differs from the old
-* `meta/last-compacted`: when kizz last compacted the database (see [Cache clones](#cache-clones))
+  so a new one after `mku cache reset --all` differs from the old
+* `meta/last-compacted`: when MKUltra last compacted the database (see [Cache clones](#cache-clones))
 * the journal, `journal/<database key>`, only in a clone: for each key that the clone wrote or deleted,
   the stamp of its last change and whether it was a write or a delete
 * delete markers, `deleted/<database key>`, and reset markers, `reset/<absolute path>`, each with a stamp:
-  a key that `kizz cache clean`, a path reset or a merged delete removed, and a path that a path reset wiped
+  a key that `mku cache clean`, a path reset or a merged delete removed, and a path that a path reset wiped
 
 Every stored value outside `meta/` carries a stamp, a UUIDv7: the value is stored in an envelope,
 a CBOR array of the stamp and the record, so the merge reads the stamp of any value without knowing its type.
@@ -1588,7 +1589,7 @@ Step records carry this step metadata:
 
 * `run_started` replaces the time when the step ran.
   The duration stays, and `run_started` is derived from it.
-  The time when kizz began writing the observations, before it read the state of any path, stays too,
+  The time when MKUltra began writing the observations, before it read the state of any path, stays too,
   as the base of the two-second rule of the [cache check](#cache-check).
 * A step record's stamp is the later of `run_finished` and `last_hit`.
   A cache hit therefore writes its step record, in the transaction that ends its task.
@@ -1598,12 +1599,12 @@ Step records carry this step metadata:
 
 The database is shared by concurrent threads within a build; SurrealKV provides concurrent transactions.
 The store's runtime runs SurrealKV's work on the threads that use the store and starts no thread of its own.
-Kizz builds SurrealKV from a copy in `vendor/surrealkv`, patched so that it never panics when a thread cannot start.
+MKUltra builds SurrealKV from a copy in `vendor/surrealkv`, patched so that it never panics when a thread cannot start.
 The store opens SurrealKV with the patch's clock option, so SurrealKV starts no clock thread.
 That clock reads the system clock directly on every reading, and each reading is greater than the one before.
 SurrealKV's write pacing is turned off, with its write stalls, and the patched pacing starts no thread.
 To replay several log segments, SurrealKV starts a thread when it can, and otherwise replays them on the calling thread.
-`vendor/surrealkv/KIZZ-PATCHES.md` lists each change against SurrealKV 1.4.0, with its reason, to offer upstream.
+`vendor/surrealkv/MKULTRA-PATCHES.md` lists each change against SurrealKV 1.4.0, with its reason, to offer upstream.
 
 ### Fetched content
 
@@ -1612,13 +1613,14 @@ The records of the [fetch store](#the-fetch-store) are in the database, and its 
 * `<cache>/fetch/content/<first 2 hexadecimal digits>/<other 62 hexadecimal digits>`: each content file,
   named by the BLAKE3 hash of its content.
 * `<cache>/fetch/tmp/`: content being written.
-  Kizz streams it into a temporary file there while it computes its BLAKE3 hash, SHA-256 hash and size,
+  MKUltra streams it into a temporary file there while it computes its BLAKE3 hash, SHA-256 hash and size,
   then renames the file into place, so a content file only ever appears complete.
   The directory is on the same file system, so the rename is atomic.
   An existing content file with the same hash is kept.
 * `<cache>/fetch/git/<hexadecimal BLAKE3 hash of the canonical remote URL>.git`: the bare, partial repository of each git remote.
-  It keeps one ref, `refs/kizz/<commit ID>`, for each commit that kizz fetched into it, so that git keeps the commit's objects.
-  The refs accumulate: `kizz cache clean` and a path reset keep the repositories, and only `kizz cache reset --all` removes them,
+  It keeps one ref, `refs/mkultra/<commit ID>`, for each commit that MKUltra fetched into it,
+  so that git keeps the commit's objects.
+  The refs accumulate: `mku cache clean` and a path reset keep the repositories, and only `mku cache reset --all` removes them,
   with the rest of `<cache>/fetch/`.
 
 Live runs share `fetch/`: each run builds against its own [clone](#cache-clones) of the database,
@@ -1632,57 +1634,57 @@ They follow the same rule: written through a temporary file and a rename, and sh
 
 ### Lock file
 
-* The cache directory holds `kizz.lock`.
+* The cache directory holds `mkultra.lock`.
   A process holds an exclusive lock on it (`flock`) only for short work on the canonical database:
   a build or a run holds it to recover crashed clones and to clone the database, and again to merge back,
   as [Cache clones](#cache-clones) says; these holds take milliseconds.
   No build or run holds it while its tasks run, so parallel builds do not wait for each other's whole run.
-* A cache command holds it for its whole work, and `kizz why` while it reads the canonical database.
+* A cache command holds it for its whole work, and `mku why` while it reads the canonical database.
 * The first process to ask for it wins, and any other waits for that short hold.
 * The holder writes its details into the file: process ID, user, host, working directory, command line and start time.
 * A waiting process prints those details at once, and prints them again if a different process takes the lock while it waits.
   The notice applies to the short holds of builds and runs and to the cache commands.
 * The kernel releases the lock when the holding process exits for any reason, including a crash or `SIGKILL`,
   so a dead build never blocks another.
-* On a normal or interrupted exit, kizz also deletes the file, and a file left behind by a crash is taken over by the next build.
-  It also deletes the file when a thread overflows its stack, as [Kizz never panics](#kizz-never-panics) says.
+* On a normal or interrupted exit, MKUltra also deletes the file, and a file left behind by a crash is taken over by the next build.
+  It also deletes the file when a thread overflows its stack, as [MKUltra never panics](#mkultra-never-panics) says.
 * After taking the lock, a process checks that the file it locked is still the file at that path, and retries if not.
   This closes the race between one process deleting the file and another locking it.
 * The cache directory also holds `clones.lock`, which is never deleted and so needs no inode check.
-  Each running clone holds a shared lock on it; `kizz cache clean` and `kizz cache reset` take it exclusively.
-* The lock order: every process takes `clones.lock` before `kizz.lock`, and never the other way round.
-  A build or a run takes `clones.lock` shared, then `kizz.lock`;
-  it releases `kizz.lock` after cloning and keeps `clones.lock` until its merge is done.
-  `kizz cache clean` and `kizz cache reset` take `clones.lock` exclusively, then `kizz.lock`.
-  Any other order would deadlock a finishing run, which needs `kizz.lock` to merge, against a waiting `clean`.
+  Each running clone holds a shared lock on it; `mku cache clean` and `mku cache reset` take it exclusively.
+* The lock order: every process takes `clones.lock` before `mkultra.lock`, and never the other way round.
+  A build or a run takes `clones.lock` shared, then `mkultra.lock`;
+  it releases `mkultra.lock` after cloning and keeps `clones.lock` until its merge is done.
+  `mku cache clean` and `mku cache reset` take `clones.lock` exclusively, then `mkultra.lock`.
+  Any other order would deadlock a finishing run, which needs `mkultra.lock` to merge, against a waiting `clean`.
 * Two builds in the same worktree at the same time are not made safe by clones: they overwrite each other's files.
-  Builds that must not share a cache can still use separate caches through `KIZZ_CACHE_DIR`.
+  Builds that must not share a cache can still use separate caches through `MKULTRA_CACHE_DIR`.
 
 ### Cache clones
 
-Each `kizz build` and `kizz run` builds against a private clone of the canonical database and merges its changes back when it ends,
+Each `mku build` and `mku run` builds against a private clone of the canonical database and merges its changes back when it ends,
 so parallel runs on one cache neither wait for each other's whole run nor start from an empty cache.
 
-The flow of every `kizz build` and `kizz run`:
+The flow of every `mku build` and `mku run`:
 
-1. Take `clones.lock` shared, then `kizz.lock`, as [Lock file](#lock-file) says.
+1. Take `clones.lock` shared, then `mkultra.lock`, as [Lock file](#lock-file) says.
 2. Recover: merge, then delete, every clone under `<cache>/clones/` that no process holds a lock on, because its owner crashed;
    print a notice for each clone that was dropped or left.
 3. Clone `db/` into `<cache>/clones/<uuid>/`, a sibling of `db/` and never inside it:
    SurrealKV deletes unknown table files in its own directory, and the cache commands treat `db/` as a unit.
-   The canonical database is closed and nobody writes it while `kizz.lock` is held, so a file-by-file copy is consistent.
-4. Take an exclusive `flock` on the clone's directory, then release `kizz.lock`.
+   The canonical database is closed and nobody writes it while `mkultra.lock` is held, so a file-by-file copy is consistent.
+4. Take an exclusive `flock` on the clone's directory, then release `mkultra.lock`.
 5. Build against the clone.
    The store takes the database directory separately from the cache root: the clone's database is private,
    and `fetch/` and `outputs/` stay shared at the cache root, as [Fetched content](#fetched-content) says.
 6. Every commit syncs, and writes the keys it wrote or deleted into the journal in the same commit,
    so a crashed clone still knows what it changed.
-7. At the end, on a normal exit and after a handled Ctrl-C, close the clone's database, take `kizz.lock` again and merge.
+7. At the end, on a normal exit and after a handled Ctrl-C, close the clone's database, take `mkultra.lock` again and merge.
    Only the handled interrupt merges: `SIGTERM`,
    `SIGKILL` and a stack overflow end the process and leave a clone that the next lock holder recovers.
 8. Apply the journal, close and so sync the canonical database, and only then delete the clone.
-9. Check whether to compact, still under `kizz.lock`.
-10. Release `kizz.lock`, then `clones.lock`.
+9. Check whether to compact, still under `mkultra.lock`.
+10. Release `mkultra.lock`, then `clones.lock`.
 
 The clone method:
 
@@ -1717,7 +1719,7 @@ The merge, for each key in the journal:
 Failed merges:
 
 * A permanent failure, because the schema version, the identity or the generation differs
-  (a `kizz cache reset --all` happened since the clone was taken), deletes the clone and prints a notice.
+  (a `mku cache reset --all` happened since the clone was taken), deletes the clone and prints a notice.
 * A failure that may be temporary, such as an I/O error or a full disk, leaves the clone for the next lock holder to recover.
   The process about to merge a clone, its owner or a recoverer, first increments its `merge-attempts`;
   a clone whose count is already 3 is deleted with a notice.
@@ -1729,21 +1731,21 @@ Recovery and pruning of clones that crashed runs left, the clones nobody holds a
 
 | Command | What it does with them |
 | --- | --- |
-| `kizz build`, `kizz run` | merged, then deleted |
-| `kizz cache optimize` | merged, then deleted, then a full compaction |
-| `kizz cache clean` | deleted unread |
-| `kizz cache reset` | deleted unread |
+| `mku build`, `mku run` | merged, then deleted |
+| `mku cache optimize` | merged, then deleted, then a full compaction |
+| `mku cache clean` | deleted unread |
+| `mku cache reset` | deleted unread |
 
 A live clone is never touched.
 
-The compaction check, after the merge and still under `kizz.lock`:
+The compaction check, after the merge and still under `mkultra.lock`:
 
 * Compact when the top-level (L0) table count exceeds a hard-coded `COMPACT_TABLE_LIMIT` of 8,
   or when more than a hard-coded `COMPACT_INTERVAL` of 6 hours has passed since `meta/last-compacted`.
-  A missing stamp is overdue, and a stamp in the future is due; the arithmetic is checked, because kizz never panics.
+  A missing stamp is overdue, and a stamp in the future is due; the arithmetic is checked, because MKUltra never panics.
 * `meta/last-compacted` is written before compacting, with the memtable flushed, so its own write is compacted in.
   The compaction is SurrealKV's `Tree::compact_range` over the whole key range.
-* Kizz does not compact at every merge: step keys are BLAKE3 hashes, so any compaction rewrites nearly the whole database,
+* MKUltra does not compact at every merge: step keys are BLAKE3 hashes, so any compaction rewrites nearly the whole database,
   and live clones keep old tables alive.
 
 Correctness:
@@ -1753,12 +1755,12 @@ Correctness:
 * In the same worktree the newest stamp wins.
   A wrong pick only causes a cache miss, because a step record is reused only when every recorded input matches the disk,
   and its outputs come from that one real run.
-* A restore from a record whose output file `kizz cache clean` removed is a miss, not an error.
+* A restore from a record whose output file `mku cache clean` removed is a miss, not an error.
 * Two concurrent builds in the same worktree are not made safe by this, because they overwrite each other's files;
   that is out of scope.
-* `kizz why` reads the canonical database only, so a run's results are visible after its merge.
+* `mku why` reads the canonical database only, so a run's results are visible after its merge.
 
-With `KIZZ_CACHE_TIMINGS=1`, `kizz build` and `kizz run` print one line on standard error for the clone
+With `MKULTRA_CACHE_TIMINGS=1`, `mku build` and `mku run` print one line on standard error for the clone
 (its method, files and time)
 and one for the merge (journal entries, applied, skipped and dropped ones, its time, the L0 and total table counts after it,
 and whether it compacted and how long that took), so the cost of clones can be measured on a busy cache.
@@ -1786,9 +1788,9 @@ A step's key is a BLAKE3 hash, derived with a versioned context string, of a CBO
 The encoding is deterministic: definite lengths, fields in a fixed order and maps sorted by key,
 so the same step always produces the same key.
 
-`always`, `stream`, `expect` and `network` are not in the key, because they change what kizz does with a step,
+`always`, `stream`, `expect` and `network` are not in the key, because they change what MKUltra does with a step,
 not what the command does.
-The `network` list, the addresses that kizz resolved for it and the DNS servers are not in the key either, and are never stored,
+The `network` list, the addresses that MKUltra resolved for it and the DNS servers are not in the key either, and are never stored,
 as decided on 2026-12-13, so changing them never invalidates a cached step.
 `sockets` and `inline_shell_reason`, decided on 2026-12-18, are not in the key either, and the reason is stored only for display.
 `timestamps` is in the key, because a record made without it keeps the timestamps of its latest cache hit.
@@ -1812,10 +1814,10 @@ A regular file that was read is compared like this:
   A command may check them, so the same content does not make them unchanged.
 * Different size: changed, without hashing.
 * Same size and same metadata (modification and change times, inode, device, mode and owner): unchanged.
-* Same size, mode and owner, but different times, inode or device: maybe changed, so kizz hashes the file.
-  If the hashes match, the file is unchanged, and kizz stores the new metadata so the next check takes the fast path.
+* Same size, mode and owner, but different times, inode or device: maybe changed, so MKUltra hashes the file.
+  If the hashes match, the file is unchanged, and MKUltra stores the new metadata so the next check takes the fast path.
 * If the recorded modification time is within two seconds of when the record was written, metadata cannot prove the file unchanged,
-  so kizz hashes it, as git does for racily clean files.
+  so MKUltra hashes it, as git does for racily clean files.
 
 A regular file that was neither read nor run has no hash, so its metadata is the whole dependency:
 any difference in size or metadata is a change, and the check gives one change that holds the old and new metadata,
@@ -1848,13 +1850,14 @@ During a build, file states and hashes are held in a concurrent in-memory cache,
 so a file that many steps depend on is hashed once per build.
 An entry is dropped when a step records a write to its path.
 Hashing uses BLAKE3, multi-threaded for large files.
-Hashing and the other parallel work of a command run on kizz's worker pool, as [Kizz never panics](#kizz-never-panics) says.
+Hashing and the other parallel work of a command run on MKUltra's worker pool,
+as [MKUltra never panics](#mkultra-never-panics) says.
 
 ### Results that are not cached
 
 * Commands killed by a signal, including interrupted commands.
 * Runs that the tracer reports as incompletely traced.
-* Runs that made a system call that the tracer does not know, unless `kizz build --cache-unknown-syscalls` is given.
+* Runs that made a system call that the tracer does not know, unless `mku build --cache-unknown-syscalls` is given.
 * Runs in which something other than the command changed a file after the command first read it or ran it: a race.
   A file that the command read or ran is such a race when the command never wrote it,
   or when its metadata before the command's first write of it differs from its first-read metadata,
@@ -1864,14 +1867,14 @@ Hashing and the other parallel work of a command run on kizz's worker pool, as [
 
 These run again on the next build, with that stated as the reason.
 A run in which something other than the command changed a file it read gets a loud warning.
-Within a build, kizz keeps the paths such a command touched in memory, so a later pass reruns it only if one of them changed.
+Within a build, MKUltra keeps the paths such a command touched in memory, so a later pass reruns it only if one of them changed.
 A tracer failure counts as a command that ran, and it leaves no record.
-Within a build, kizz keeps such a failure in memory too, so no later pass runs that command again.
+Within a build, MKUltra keeps such a failure in memory too, so no later pass runs that command again.
 
 A self-written input is a regular file that the command read or ran, and then wrote, in the same run, and that is no race.
 It does not make the result uncacheable: self-modification is not a problem.
 A file that the command writes before it ever reads it has no first read, and is recorded like any other path.
-Kizz decides whether a self-written input changed by its content alone, never by an open for writing or a touched timestamp:
+MKUltra decides whether a self-written input changed by its content alone, never by an open for writing or a touched timestamp:
 its content changed unless the hash noted before the command's first write of it equals the hash recorded after the run,
 and it changed also when either hash is missing, because the file could not be hashed or is gone or no regular file after the run.
 A changed timestamp, inode, permission bits or owner alone is the same content.
@@ -1887,11 +1890,11 @@ A changed timestamp, inode, permission bits or owner alone is the same content.
   Such a result is not uncacheable: it has no `uncacheable` status and gets no loud warning.
 * A run with a race file is uncacheable, whatever it rewrote itself, and its explanation lists every file.
 
-A result that stays uncacheable keeps the rule above: kizz keeps it in memory,
+A result that stays uncacheable keeps the rule above: MKUltra keeps it in memory,
 and a later pass reruns it only if a path it touched changed.
 
 A command whose program is missing or not executable fails its task and is recorded like any other failure,
-with every path kizz checked while looking for the program.
+with every path MKUltra checked while looking for the program.
 It runs again once the program appears, for example after another task builds it.
 
 ### Commands that always run
@@ -1907,16 +1910,16 @@ Every command of an [interactive task](#interactive-tasks), marked `interactive 
 also within one run, and is recorded as an untraced command that always runs is recorded, with no observed accesses,
 and with the reason that its task is interactive, so it is untraced and runs every time.
 Nothing makes it cached: no cache check is made for it, no record is reused, and `--no-cache` changes nothing for it.
-`kizz run --no-cache` runs every command of its task, also one that a cache hit would replay, and its reason says so.
+`mku run --no-cache` runs every command of its task, also one that a cache hit would replay, and its reason says so.
 
 ### Cleaning up the cache
 
 The shared cache only grows during builds.
 These commands clean it up.
 They change cache entries only, never project files, with one exception:
-`kizz cache reset --remove-mirrors` deletes the files of the mirrors whose records it removes.
+`mku cache reset --remove-mirrors` deletes the files of the mirrors whose records it removes.
 
-* `kizz cache clean` removes entries about files and dependencies that existed when kizz recorded them but no longer exist.
+* `mku cache clean` removes entries about files and dependencies that existed when MKUltra recorded them but no longer exist.
   It scans every recorded path concurrently.
   A step record that depends on such a file is removed as a whole,
   because dropping a single dependency from a record would let the record match when it should not.
@@ -1924,31 +1927,31 @@ They change cache entries only, never project files, with one exception:
   because the recorded result was produced while the file existed:
   a step that read the file would replay output its command can no longer produce,
   and a step whose output file was deleted would never run again.
-  Task records, step positions and learned order for `kizz.md` files that no longer exist are removed too,
+  Task records, step positions and learned order for `mkultra.md` files that no longer exist are removed too,
   as are last-writer entries for paths that no longer exist; a write to a device makes none ([Database](#database)).
   Dependencies on files that did not exist when they were recorded are kept, because they are still valid.
   It asks for no confirmation, because it removes only entries for files that are gone; the worst case is a rebuild.
-* `kizz cache clean` also cleans the [fetched content](#fetched-content): it removes content files that no source record references,
+* `mku cache clean` also cleans the [fetched content](#fetched-content): it removes content files that no source record references,
   temporary files left in `<cache>/fetch/tmp/`, and destination records whose directory no longer exists.
   It keeps source records and their content, which builds share by URL, and the git repositories.
-* `kizz cache reset --all` wipes the whole cache, the fetch store and `<cache>/fetch/` included,
-  also one that kizz refuses to use because of its identity.
-* `kizz cache reset [path]` wipes every entry for tasks under the path, which defaults to the current directory: their step records,
+* `mku cache reset --all` wipes the whole cache, the fetch store and `<cache>/fetch/` included,
+  also one that MKUltra refuses to use because of its identity.
+* `mku cache reset [path]` wipes every entry for tasks under the path, which defaults to the current directory: their step records,
   step positions, task records and learned order, the last-writer entries for paths under it,
   and the destination records of mirrors under it.
   It keeps source records and content, which are shared by URL and belong to no path.
 * Both resets show what they will remove, such as the number of tasks and records, and ask for confirmation first.
   `--yes` skips the question, and without a terminal a reset refuses to run unless `--yes` is given.
-* `kizz cache clean` and `kizz cache reset` take `clones.lock` exclusively, then `kizz.lock`, as [Lock file](#lock-file) says,
+* `mku cache clean` and `mku cache reset` take `clones.lock` exclusively, then `mkultra.lock`, as [Lock file](#lock-file) says,
   so they run only when no clone is live; while they wait for live clones, the waiting notice names the clones' holders.
   Because `flock` gives a waiting exclusive locker no priority, they can wait as long as new runs keep starting.
   A reset asks its question while it holds both locks.
 * Both delete every orphaned clone unread before they read the database, and say how many when any.
-* `kizz cache clean` and a path reset write a delete marker for every key they remove,
+* `mku cache clean` and a path reset write a delete marker for every key they remove,
   and a path reset also writes the reset marker of its path; since no clone is live, they then remove the markers.
   Both end with a full compaction and set `meta/last-compacted`.
-  `kizz cache reset --all` also removes `<cache>/clones/`, and the next database has a new generation.
-* `kizz cache optimize` takes `kizz.lock`, waiting with the notice like every cache command, and not `clones.lock`:
+  `mku cache reset --all` also removes `<cache>/clones/`, and the next database has a new generation.
+* `mku cache optimize` takes `mkultra.lock`, waiting with the notice like every cache command, and not `clones.lock`:
   compacting the canonical database is safe while clones are live, because they hold their own links.
   It merges and deletes the orphaned clones, writes `meta/last-compacted`, and compacts the whole database down to the last level,
   with the memtable flushed, which frees the space of deletions.
@@ -1964,7 +1967,7 @@ A reset that removes destination records would leave the files of those mirrors 
   It deletes only recorded files, and the directories that the fetch created that end up empty; stray files stay.
   Recorded files that were edited locally are deleted too, and listed separately as "changed since fetched".
   Files are deleted first, then the records, so a deletion that fails stops the reset with status 2, removes no record,
-  and kizz says what it already deleted and what remains.
+  and MKUltra says what it already deleted and what remains.
   A recorded path that breaks the path rules of [Mirroring a tree](#mirroring-a-tree)
   (not valid UTF-8, absolute, a `.` or `..` component, an empty segment, a NUL, a newline or a backslash)
   is never deleted: `--remove-mirrors` refuses such a record with status 2 before anything is deleted or removed, naming the paths.
@@ -1974,21 +1977,21 @@ A reset that removes destination records would leave the files of those mirrors 
 * With a terminal and neither option, the confirmation lists the mirrors and asks explicitly whether to leave them untracked.
   "No" aborts the whole reset, and nothing is removed.
 * Without a terminal, or with `--yes`, exactly one of the two options is required when mirrors would be left,
-  and otherwise kizz exits with status 2 and names both options.
+  and otherwise MKUltra exits with status 2 and names both options.
   "`--yes` is opt in no prompting, you get what you asked for": `--yes --remove-mirrors` deletes without a question.
 * Both options together are a usage error, and either option with no affected mirror changes nothing.
 * Vendored directories and single-file fetches have no destination record, so a reset never touches their files.
-* The same rules apply to `kizz cache reset --all`, which removes every destination record.
-* A cache that kizz cannot read as its own, because its identity or its schema version differs, needs no mirror option to be wiped,
-  and `--remove-mirrors` is refused for it, because its paths describe another machine.
+* The same rules apply to `mku cache reset --all`, which removes every destination record.
+* A cache that MKUltra cannot read as its own, because its identity or its schema version differs,
+  needs no mirror option to be wiped, and `--remove-mirrors` is refused for it, because its paths describe another machine.
 
 ## Network assets
 
-Kizz reads two kinds of asset over the network itself: Starlark modules, through a remote `load()`, and files or trees of files,
+MKUltra reads two kinds of asset over the network itself: Starlark modules, through a remote `load()`, and files or trees of files,
 through `fetch()`.
 Since the decision of 2026-12-13, the network access of commands is governed by the
 [network policy of commands](#network-policy-of-commands); these assets are explicit inputs that a task program names by URL.
-Kizz fetches them, stores them in its cache, checks them upstream as the program asks, and validates what it gets.
+MKUltra fetches them, stores them in its cache, checks them upstream as the program asks, and validates what it gets.
 `--offline` stops those checks, and it neither blocks nor allows the network access of commands, which only `network` governs.
 
 ### Sources and URLs
@@ -2018,7 +2021,7 @@ A source is named by a URL in one of these forms:
   `git+https://host/org/repo.git//?ref=main` is the whole repository.
   Any other `git+` or `s3` source is a single file.
 * An `https` or `http` URL is always exactly one file, whatever its path ends with.
-  `https://host/download/latest/` names one resource, and kizz fetches it as one file.
+  `https://host/download/latest/` names one resource, and MKUltra fetches it as one file.
   A trailing `/` is part of the path, and it is sent as written.
 * A tree URL on `github` is an error that points at `git+https://github.com/owner/repo.git//path/`.
 * Asking for a file where upstream has a tree, or for a tree where upstream has a file,
@@ -2037,14 +2040,14 @@ A source is named by a URL in one of these forms:
   For every other scheme (`https`, `http`, `git+https`, `git`, `git+file`, `github` and `s3`),
   the canonical URL holds no userinfo at all, neither user name nor password, because either can be a token.
   The fetcher still connects with the URL as written, userinfo included.
-  Wherever kizz prints a URL or stores one for display, a password is redacted,
+  Wherever MKUltra prints a URL or stores one for display, a password is redacted,
   and for the schemes other than `git+ssh` the whole userinfo is redacted.
 * The fragment, after `#`, is never sent anywhere and is never part of the canonical URL.
   It carries options for `load()` only, as [Fragment options](#fragment-options) says.
 
 ### The fetch store
 
-What kizz fetches is cached like everything else: "Fetch and load cache in the cache like everything else.
+What MKUltra fetches is cached like everything else: "Fetch and load cache in the cache like everything else.
 That way if multiple runs pull the same file, it's pulled once and reused everywhere, as long as it's the exact same URL/tag/etc.
 If it changes, it changes once and then is used everywhere."
 
@@ -2066,12 +2069,12 @@ If it changes, it changes once and then is used everywhere."
 * A single-file `fetch()` has no destination record: its file is restored and compared through the source record's hashes.
 * Content files are named by their BLAKE3 hash and written through a temporary file;
   [Fetched content](#fetched-content) gives the layout.
-* Each kizz process also keeps a memo in memory only: the outcome of each source's check in that process.
+* Each MKUltra process also keeps a memo in memory only: the outcome of each source's check in that process.
 
 ### When a source is checked
 
 * By default, once per build.
-  The first use of a mutable source in a kizz process checks upstream, and every later use in that process,
+  The first use of a mutable source in an MKUltra process checks upstream, and every later use in that process,
   by other tasks or in later passes, reuses the result.
   This is also a correctness rule: one build sees one snapshot of each source.
 * Every file taken from one repository and `ref` in a build comes from the same commit.
@@ -2086,7 +2089,7 @@ If it changes, it changes once and then is used everywhere."
   A check that answers "unchanged" is successful and renews the time.
   A recorded time in the future counts as expired.
 * `ttl` is an argument in the script only, of a `fetch()` call or in a `load()` fragment.
-  Kizz has no TTL option and no TTL environment variable of its own.
+  MKUltra has no TTL option and no TTL environment variable of its own.
 * When two uses of one source in a build have different `ttl` values, the stricter one triggers the check,
   and the checked result then holds for the rest of the build.
 * An immutable source that the store holds is never checked.
@@ -2100,7 +2103,7 @@ If it changes, it changes once and then is used everywhere."
   an HTTP 5xx or 429 status, a rate-limit refusal, or a git transport failure.
 * `"warn"` uses the stored copy with a warning, which is held and printed among the [warnings](#warnings) of the build.
   `"reuse"` uses the stored copy with nothing on the terminal.
-  Kizz records both, and `kizz why` shows them.
+  MKUltra records both, and `mku why` shows them.
 * A failed check is remembered for the rest of the build, and is not retried in every pass.
 * A definite answer fails the task whatever the policy: not found, gone, access denied other than a rate limit,
   a `ref` that does not exist, or a path that is not in the tree.
@@ -2119,7 +2122,7 @@ load(
 
 * A `load` target that starts with a scheme, matching `^[a-z][a-z0-9+.-]*://`, is a remote module.
   Any other target is a local path, exactly as before, so a local name such as `lib#1.star` is never parsed for a fragment.
-* Load targets are string literals that kizz collects before the program runs,
+* Load targets are string literals that MKUltra collects before the program runs,
   so remote modules are resolved before any statement of the program runs.
 * A module is identified by its local absolute path or by its canonical URL.
 * A tree URL in `load` is an error, because a module is one file.
@@ -2139,7 +2142,7 @@ load(
   They inherit the parent's `ttl` and `on_failure`.
 * A remote module may load relative paths and full URLs only; a local absolute path there is an error.
 * Errors and Starlark tracebacks in a remote module name its canonical URL and its resolved revision.
-* When a remote module's content differs from what the previous build used, kizz warns once per build,
+* When a remote module's content differs from what the previous build used, MKUltra warns once per build,
   naming the URL and the old and new revision, among the [warnings](#warnings) of the build.
   The reason "the task program changed" names the module.
 
@@ -2161,11 +2164,11 @@ changing the URL outside the fragment affects the cache."
   or with any operator other than `:-` makes the fragment malformed.
   The fragment is split into options before expansion, so an expanded value never adds an option,
   and a default holds neither `}` nor `&`.
-* Values come from the caller environment only, "like any other env var kizz recognizes": never from `.env` files,
+* Values come from the caller environment only, "like any other env var MKUltra recognizes": never from `.env` files,
   and never from the task environment.
 * A variable that is unset or empty, without a `:-default`, gives its option the built-in default,
   exactly as if the option were not given.
-  Kizz warns about it, once per build for each load site, because it may be a mistake.
+  MKUltra warns about it, once per build for each load site, because it may be a mistake.
 * Expansion exists only in the URL fragment of a `load` statement.
   Outside the fragment, `${` is literal text and part of the canonical URL.
   It does not work in functions, in task code or in `fetch()`, where the environment functions, such as `env.caller()`, give values.
@@ -2253,27 +2256,27 @@ fetch(
 | Not in upstream, or filtered out | Delete | Stop and complain |
 | Recorded file is missing locally | Restore | n/a |
 
-* A file is recorded when the mirror's record lists it: the destination record, or `.kizz.vendor` for a vendored tree.
+* A file is recorded when the mirror's record lists it: the destination record, or `.mkultra.vendor` for a vendored tree.
   A recorded file was edited locally when its hash differs from the recorded one.
 * "If mirroring would delete an UNTRACKED file that didn't come from the fetch,
   we should immediately stop and complain so the user can fix it."
   The task fails at that call, nothing is written or deleted, and every offending path is named.
   Other tasks still run.
 * Deletions are recorded as write accesses and count as work in the pass.
-  A mirror that would write or delete the `.kizz.json` of the directory where kizz runs fails the task at that file,
+  A mirror that would write or delete the `.mkultra.json` of the directory where MKUltra runs fails the task at that file,
   as [Never a dependency](#never-a-dependency) says.
   The destination record is written before the first change and again after the files,
   so a call that fails part way still records every file and directory that it wrote.
-* The record survives kizz being interrupted or killed.
+* The record survives MKUltra being interrupted or killed.
   After a power loss or an operating-system crash the record of the last call may be lost,
   and the next build then treats that call's files by the "No record" column of the table.
-* Each file is written to a temporary file beside it, `.<name>.kizz-fetch.<pid>.<n>`, which is then renamed over it.
-  Such a file that a killed kizz left, in a mirror's directory or beside a single-file destination,
+* Each file is written to a temporary file beside it, `.<name>.mkultra-fetch.<pid>.<n>`, which is then renamed over it.
+  Such a file that a killed MKUltra left, in a mirror's directory or beside a single-file destination,
   is removed by the next call before it looks for untracked files, with no warning;
   a file whose name only resembles that pattern is untracked as usual.
 * Directories that the fetch created are removed when its last file in them is gone.
   A directory that existed before, or that holds another file, is kept, except in a vendored tree,
-  whose `.kizz.vendor` records no directories: there a directory that holds a listed file counts as created by the fetch,
+  whose `.mkultra.vendor` records no directories: there a directory that holds a listed file counts as created by the fetch,
   so it is removed once its last file is gone.
 * A changed `match` or `ref` continues the same mirror: recorded files that no longer belong are deleted,
   and the record names the new source.
@@ -2302,44 +2305,45 @@ fetch(
 ### Vendoring
 
 * `fetch(..., vendor=True)`, for trees only, keeps a mirror that the project commits.
-  It creates and maintains `.kizz.vendor` in the destination's root: "a list of all files which should be in this vendored tree now,
-  synced with the last vendor operation", with one SHA-256 hash per file.
-* `.kizz.vendor` has one line per file: the 64 lowercase hexadecimal digits of the file's SHA-256 hash, two spaces,
+  It creates and maintains `.mkultra.vendor` in the destination's root:
+  "a list of all files which should be in this vendored tree now, synced with the last vendor operation",
+  with one SHA-256 hash per file.
+* `.mkultra.vendor` has one line per file: the 64 lowercase hexadecimal digits of the file's SHA-256 hash, two spaces,
   and the file's path relative to the root.
   Lines are sorted by path, in byte order, and the file ends with a newline.
-  So `sha256sum --check .kizz.vendor` verifies the tree.
+  So `sha256sum --check .mkultra.vendor` verifies the tree.
   It holds no URL, no revision and no timestamp, so it changes only when the vendored content changes.
   No path needs the escapes of `sha256sum`, because the entry path rules reject newlines and backslashes.
 * With `vendor=True`, the file is the mirror's record and wins over the cache.
   The cache's destination record for the directory is neither read nor written.
   Without the file yet, the "No record" column applies, and the file is then created.
 * The file is written only when its content changes, through the same write machinery, after the tree's files.
-* `.kizz.vendor` is never mirrored, never deleted by the mirror, never matched by `match`, and never in `files`.
+* `.mkultra.vendor` is never mirrored, never deleted by the mirror, never matched by `match`, and never in `files`.
   An upstream file of that name at the tree's root is an error, and one deeper in the tree is an ordinary file.
-* A malformed `.kizz.vendor` is an error that names the line: a hash that is not 64 lowercase hexadecimal digits,
+* A malformed `.mkultra.vendor` is an error that names the line: a hash that is not 64 lowercase hexadecimal digits,
   a separator other than two spaces, a path that the entry path rules reject, a path given twice, or lines out of order.
-  Reading accepts only the lowercase digits that kizz writes, so a hash with an uppercase digit is malformed,
+  Reading accepts only the lowercase digits that MKUltra writes, so a hash with an uppercase digit is malformed,
   although `sha256sum --check` would accept it.
-* A `.kizz.vendor` that a mirror without `vendor=True` finds is an untracked file and stops the task,
+* A `.mkultra.vendor` that a mirror without `vendor=True` finds is an untracked file and stops the task,
   with a message that suggests `vendor=True`.
-* A vendoring `fetch()` belongs in a task with a name and no targets, run with `kizz run <name>` and then committed,
-  so that `kizz build` in CI never rewrites committed files.
+* A vendoring `fetch()` belongs in a task with a name and no targets, run with `mku run <name>` and then committed,
+  so that `mku build` in CI never rewrites committed files.
 
 ### Working offline
 
-* `--offline` is an option of `kizz build` and `kizz run` only.
-  `kizz execute` has no task program and no cache, and the option would read as blocking its program's network, which it never does:
+* `--offline` is an option of `mku build` and `mku run` only.
+  `mku execute` has no task program and no cache, and the option would read as blocking its program's network, which it never does:
   "--offline doesn't mean block any commands that do network from doing network access."
 * `--offline` neither blocks nor allows a command's network access in a build or a run:
   the command's `network` argument alone decides, as [Network policy of commands](#network-policy-of-commands) says.
-* Offline, kizz never checks upstream and ignores `ttl`, and it uses the content that the store holds.
+* Offline, MKUltra never checks upstream and ignores `ttl`, and it uses the content that the store holds.
 * Without a store entry, offline use is read-only.
   With `sha256=`, an existing file is checked against the hash: a match is used with no warning, and a mismatch fails,
   naming both hashes.
   Otherwise an existing destination is used as it is, unverified, with a warning that it cannot be verified,
   and nothing is recorded.
   A missing destination fails the task, and so does a remote `load()`.
-  With `vendor=True`, the directory is verified against `.kizz.vendor`, and only mismatches are warned about.
+  With `vendor=True`, the directory is verified against `.mkultra.vendor`, and only mismatches are warned about.
 * The next online build applies the mirror table as usual.
 * After the cache is flushed, the user removes the fetched files and fetches them again.
 
@@ -2348,23 +2352,23 @@ fetch(
 * Credentials are ambient: they come from the caller environment, for `load()` and `fetch()` alike.
   They are never stored, never printed and never part of an identity or a hash.
 * The binary gives the fetchers the caller environment as a map when it builds them,
-  and the fetchers never read kizz's process environment themselves.
+  and the fetchers never read MKUltra's process environment themselves.
   The environment reference lists every variable that a fetcher, or a library that it uses, reads.
 * GitHub: the token is `GITHUB_TOKEN`, then `GH_TOKEN`, and without either the requests are anonymous.
-  The API base is `https://api.github.com`, and `KIZZ_GITHUB_API` overrides it, for GitHub Enterprise and for tests.
-  A token is sent over `https` only: when a token is set and `KIZZ_GITHUB_API` is an `http` URL,
-  every request is a usage error that names `KIZZ_GITHUB_API`, and nothing is sent;
+  The API base is `https://api.github.com`, and `MKULTRA_GITHUB_API` overrides it, for GitHub Enterprise and for tests.
+  A token is sent over `https` only: when a token is set and `MKULTRA_GITHUB_API` is an `http` URL,
+  every request is a usage error that names `MKULTRA_GITHUB_API`, and nothing is sent;
   an `http` API with no token set is used anonymously.
   A `ref` is resolved with the commits endpoint, the `application/vnd.github.sha` media type and a conditional request,
   and content is read with the contents endpoint and the raw media type at the resolved commit.
   A rate-limit refusal says when the limit resets and suggests a token.
-* Git: kizz runs the `git` binary from the caller's `PATH` as an untraced helper, with the caller environment, so ssh agents,
+* Git: MKUltra runs the `git` binary from the caller's `PATH` as an untraced helper, with the caller environment, so ssh agents,
   credential helpers and proxies work.
   Without `git`, a `git+` URL is an error that says `git` is needed only by builds that use `git+` URLs.
   The helper runs in a new session with no controlling terminal,
   with `GIT_TERMINAL_PROMPT=0` and with standard input from `/dev/null`,
   so neither git nor ssh can wait for an answer on the terminal.
-  Kizz sets neither `GIT_SSH_COMMAND` nor `GIT_SSH`: the caller's own `GIT_SSH_COMMAND`, `GIT_SSH` and git configuration,
+  MKUltra sets neither `GIT_SSH_COMMAND` nor `GIT_SSH`: the caller's own `GIT_SSH_COMMAND`, `GIT_SSH` and git configuration,
   `core.sshCommand` included, are passed through untouched.
   The process group of that session is killed when the build is cancelled.
   A `git+ssh` or `git+https` URL whose host or user name begins with `-` is refused before `git` runs.
@@ -2403,12 +2407,12 @@ fetch(
   and the error says to add the endpoint to `no_proxy`.
   A tree is listed with `ListObjectsV2` under its prefix, following continuation tokens;
   its validator is a digest of the listing's keys, ETags and sizes, keys that end in `/` are skipped, and no entry is executable.
-  Kizz uses no profiles, SSO, instance roles or assumed roles: it reads no file under `~/.aws` and contacts no metadata endpoint.
+  MKUltra uses no profiles, SSO, instance roles or assumed roles: it reads no file under `~/.aws` and contacts no metadata endpoint.
 * Timeouts: 30 seconds to connect, and 60 seconds without a byte received or sent; a transfer has no limit on its total time.
   The `git` helper's inactivity has the same bound where git offers the setting,
   through `http.lowSpeedLimit` and `http.lowSpeedTime`.
 * The HTTP client is blocking, and it and its name resolver start no thread of their own.
-  Ctrl-C aborts a transfer within kizz's interruption grace of 2 seconds.
+  Ctrl-C aborts a transfer within MKUltra's interruption grace of 2 seconds.
 
 ## Network policy of commands
 
@@ -2419,9 +2423,9 @@ Phase 26 builds default-deny, and phase 27 the allow-lists.
 ### Scope of the policy
 
 * Only commands that `run()` starts are checked.
-  Kizz's own network use, for its name lookups, `fetch()` and remote modules, is trusted and never restricted.
+  MKUltra's own network use, for its name lookups, `fetch()` and remote modules, is trusted and never restricted.
 * Only IPv4 and IPv6 are governed.
-  Unix sockets keep their record and their warning, as [Behavior kizz cannot see](#behavior-kizz-cannot-see) says.
+  Unix sockets keep their record and their warning, as [Behavior MKUltra cannot see](#behavior-mkultra-cannot-see) says.
   Since the decision of 2026-12-18, Unix sockets have their own policy, `sockets`, and no warning.
 * An untraced command, with `untraced = True` or in an interactive task, has no network checks, by definition.
   It needs no `network = True`, and the documentation says so.
@@ -2436,7 +2440,7 @@ Phase 26 builds default-deny, and phase 27 the allow-lists.
 | --- | --- |
 | `False`, the default | Every IPv4 and IPv6 network call is denied: `connect`, and `sendto`, `sendmsg` and `sendmmsg` with an address. Since 2026-12-16 DNS is the exception: every query is intercepted, answered REFUSED, recorded and logged, and it does not kill. |
 | A list of strings | Only the listed destinations are allowed, protocol and port aware. Since 2026-12-16 a list no longer adds port 53 of the nameservers of `/etc/resolv.conf`: DNS is intercepted and answered for the listed names. Only this mode uses the name cache and the protocol and port checks. |
-| `True` | The earlier behavior for every other call: no checks, any traffic, and connections only recorded and shown by `kizz why`. Since 2026-12-16 its DNS is intercepted and forwarded only to an allowed DNS server, and port 853 and the resolver sockets are refused softly. Since the decision of 2026-12-18 the resolver sockets are left to `sockets`. |
+| `True` | The earlier behavior for every other call: no checks, any traffic, and connections only recorded and shown by `mku why`. Since 2026-12-16 its DNS is intercepted and forwarded only to an allowed DNS server, and port 853 and the resolver sockets are refused softly. Since the decision of 2026-12-18 the resolver sockets are left to `sockets`. |
 
 * A denied call is skipped, the command's process tree is killed at once, the whole build is cancelled, and the denial is reported.
   Running steps are cancelled, and no further step starts.
@@ -2480,7 +2484,7 @@ Phase 26 builds default-deny, and phase 27 the allow-lists.
 
 ### Names and activation
 
-* One in-memory name cache serves each `kizz build` or `kizz run` invocation, shared by all its steps.
+* One in-memory name cache serves each `mku build` or `mku run` invocation, shared by all its steps.
   Concurrent requests for the same name, a first lookup or a refetch, share the lookup in flight.
   It is a lookup table and grants nothing, it lives in memory only, and it is never stored.
 * A resolver gives each address with the TTL of its A or AAAA record, before any floor: for an answer from hickory's own cache,
@@ -2501,7 +2505,7 @@ Phase 26 builds default-deny, and phase 27 the allow-lists.
   the failed refetch counts as an answer with the floor TTL, so the next refetch is at least 15 seconds later.
   A name is unresolved when no resolver returned any address and none is left;
   it stays unresolved for the rest of the invocation and is not asked again.
-* Only when a step's cache check misses does kizz warm, and so refetch, the names of its rules.
+* Only when a step's cache check misses does MKUltra warm, and so refetch, the names of its rules.
   Nothing looks a name up in the background.
   An unresolved name fails that step before its command starts, naming the name and the resolvers asked.
 * The step's policy is then activated against the cache into an allow-list that holds only that step's rules' addresses unexpired at
@@ -2514,27 +2518,28 @@ Phase 26 builds default-deny, and phase 27 the allow-lists.
 
 ### DNS servers
 
-* Kizz resolves names with hickory-dns (`hickory-resolver`), on a tokio runtime on its own thread started through `kizz-threads`.
+* MKUltra resolves names with hickory-dns (`hickory-resolver`),
+  on a tokio runtime on its own thread started through `mkultra-threads`.
   It uses the system configuration, and DoT and DoH through `rustls` with `aws-lc-rs`, the provider that the fetchers use.
 * The system resolver, `resolv.conf` and `/etc/hosts` read through hickory, is always used; extra servers add to it.
-* `--dns-server SPEC` on `kizz build` and `kizz run` is repeatable and takes a comma list.
-  `KIZZ_DNS_SERVERS` has the same syntax, such as `doh:1.1.1.1,dot:9.9.9.9,8.8.8.8`.
+* `--dns-server SPEC` on `mku build` and `mku run` is repeatable and takes a comma list.
+  `MKULTRA_DNS_SERVERS` has the same syntax, such as `doh:1.1.1.1,dot:9.9.9.9,8.8.8.8`.
 * A spec is `[udp:|tcp:|dot:|doh:]IP[:port][#tls-name]`.
   Without a prefix it is plain DNS on port 53, over UDP and over TCP on truncation; `dot` is port 853,
   and `doh` port 443 with `/dns-query`.
   TLS verifies the IP address unless `#name` is given.
   An invalid spec, such as `9.9.9.9.9`, is a usage error that quotes it.
-* The option and the variable are additive, as the user decided on 2026-12-13: kizz uses the union of the servers of both,
+* The option and the variable are additive, as the user decided on 2026-12-13: MKUltra uses the union of the servers of both,
   without duplicates, plus the system resolver.
   Neither replaces the other, so an invalid spec in either is an error even when both are given.
-* These servers serve kizz's own lookups and are never added to any command's allow-list.
+* These servers serve MKUltra's own lookups and are never added to any command's allow-list.
   Since 2026-12-16 they, the nameservers of `resolv.conf`, and under a list an address that a rule allows on port 53,
-  are the allowed DNS servers, to which kizz forwards a command's intercepted query when the command asked that server.
+  are the allowed DNS servers, to which MKUltra forwards a command's intercepted query when the command asked that server.
 
 ### Enforcement in the tracer
 
 * `RunRequest` gains `NetworkAccess`: `Deny`, `AllowAll`, or `Allow` with the step's allow-list.
-  The matching is pure, in `kizz-trace`.
+  The matching is pure, in `mkultra-trace`.
 * Under `Deny` and `Allow`, at the entry of a checked call,
   the tracer copies the call's socket with `pidfd_getfd` and reads its protocol with `getsockopt(SO_PROTOCOL)`.
 * If any destination is not allowed, the call is skipped
@@ -2550,8 +2555,7 @@ Phase 26 builds default-deny, and phase 27 the allow-lists.
 * While checks are on, a non-native socket call (`int 0x80` or x32) is a denial.
 * `AllowAll` takes the earlier path for every other call, with no extra system call; since 2026-12-16 it still redirects port 53,
   rewrites reply sources, and refuses port 853 and the resolver sockets softly.
-  Since the decision of 2026-12-18, it refuses the resolver sockets only when the request lists them,
-  which only `kizz execute` does.
+  Since the decision of 2026-12-18, it refuses the resolver sockets only when the request lists them, which only `mku execute` does.
 * The program of a denial is the link `/proc/<pid>/exe` of the stopped thread; with a process tree,
   the denial also belongs to the program that its process ran.
 * Since the decision of 2026-12-18, `RunRequest` also carries `SocketAccess`: `Deny`, `AllowAll`, or `Allow` with a `SocketPolicy`,
@@ -2563,7 +2567,7 @@ Phase 26 builds default-deny, and phase 27 the allow-lists.
   and records the path with the device and inode numbers of the socket file, or the abstract name.
   A later destination is the command's own, and allowed under every mode, when its abstract name is recorded,
   or when its path is recorded and still has those numbers.
-  The request's list of resolver sockets, which only `kizz execute` fills, is checked before everything else.
+  The request's list of resolver sockets, which only `mku execute` fills, is checked before everything else.
 
 ### Engine and reporting
 
@@ -2577,11 +2581,11 @@ Phase 26 builds default-deny, and phase 27 the allow-lists.
   It is given under `network = False` and under a list; only `network = True` suppresses it.
   Since the decision of 2026-12-18 this warning is removed; a refused Unix socket is reported, not warned about.
 * The [observation report](#observation-report-fields) gains protocol and denial fields, as live data only.
-  `kizz execute` asks for `AllowAll` and has no network option; since 2026-12-16 its commands get a DNS endpoint too.
+  `mku execute` asks for `AllowAll` and has no network option; since 2026-12-16 its commands get a DNS endpoint too.
 * Since 2026-12-16 the names looked up, connection names and soft refusals are reported,
   as [DNS interception](#dns-interception) says.
 * Since the decision of 2026-12-18, the engine gives every traced command its step's `sockets` policy,
-  and `kizz execute` asks for `AllowAll` with the four resolver sockets refused.
+  and `mku execute` asks for `AllowAll` with the four resolver sockets refused.
 
 ### Nothing about the policy is stored
 
@@ -2594,11 +2598,11 @@ Phase 26 builds default-deny, and phase 27 the allow-lists.
 ### DNS interception
 
 DNS interception was decided on 2026-12-16, as the [decision record](#decision-record) says.
-It replaces the port 53 allowance: kizz no longer resolves listed names beforehand and leaves port 53 of the nameservers open
+It replaces the port 53 allowance: MKUltra no longer resolves listed names beforehand and leaves port 53 of the nameservers open
 for any query; it traps every DNS query of a traced command and answers it itself.
 Phase 29 builds it.
 
-* Interception (D1): when a traced command starts, kizz opens a DNS endpoint for it, on `127.0.0.1` and `[::1]`, UDP and TCP,
+* Interception (D1): when a traced command starts, MKUltra opens a DNS endpoint for it, on `127.0.0.1` and `[::1]`, UDP and TCP,
   on ephemeral ports, so every query is attributed to its command.
   Untraced commands have no interception and no checks.
   The endpoint opens its listeners lazily, one for each pair of protocol and original server that the command asks, at most 64;
@@ -2622,7 +2626,7 @@ Phase 29 builds it.
   and its addresses join the live list with the rule's protocol and port before the reply is sent.
   A question of another type is relayed raw from the asked server when it is an allowed DNS server,
   and otherwise from the first system nameserver only, with no failover, SERVFAIL when it does not answer within 5 seconds.
-  Under `network = True` and in `kizz execute`, every question is forwarded to the asked server when it is allowed,
+  Under `network = True` and in `mku execute`, every question is forwarded to the asked server when it is allowed,
   and answered REFUSED as not an allowed DNS server otherwise.
   An unlisted name is REFUSED and recorded, like probing a missing file, and never stops the build;
   under `False` every query is REFUSED, recorded and logged, and no longer kills the command.
@@ -2636,7 +2640,7 @@ Phase 29 builds it.
   An address is allowed when the command's own lookup of a listed name or allowed alias returned it,
   when the warm name cache holds it for a listed name, or when it matches a listed IP or CIDR rule.
   Protocol, port and probe matching stay as they are.
-* Fallback (D5), with no new syntax: kizz still warms every listed name before a step whose cache check missed,
+* Fallback (D5), with no new syntax: MKUltra still warms every listed name before a step whose cache check missed,
   which covers `/etc/hosts`, `nss-myhostname`, mDNS and DoH.
   The live list is seeded from the cache at activation,
   and a check that finds nothing re-reads the cache for the step's listed names, without a lookup;
@@ -2644,23 +2648,23 @@ Phase 29 builds it.
 * Resolver-bypass sockets (D6): in every mode a `connect` to `/run/systemd/resolve/io.systemd.Resolve` or to the `nscd` socket,
   `/run/nscd/socket` or `/var/run/nscd/socket`, each also under the other spelling of `/run`, is refused softly with `ECONNREFUSED`,
   so glibc falls back to `files` and `dns`.
-  A non-empty `KIZZ_ALLOW_NSS_RESOLVE` or `KIZZ_ALLOW_NSCD_SOCKETS` turns either off; they are not in the step key.
-  Since the decision of 2026-12-18, the refusal is replaced by `sockets` for builds and `kizz run`, `kizz execute` keeps it always,
+  A non-empty `MKULTRA_ALLOW_NSS_RESOLVE` or `MKULTRA_ALLOW_NSCD_SOCKETS` turns either off; they are not in the step key.
+  Since the decision of 2026-12-18, the refusal is replaced by `sockets` for builds and `mku run`, `mku execute` keeps it always,
   and the two variables no longer exist.
 * Encrypted DNS (D7): a `connect` or a send to TCP or UDP port 853 is refused softly in every mode, `True` included.
   DoH on port 443 cannot be told apart and is handled like any HTTPS.
 * Reporting (D8): for each command, the names looked up, each with its answered addresses or REFUSED with its reason, and its count;
   connections and denials name the name they came from, such as `connect to TCP 140.82.112.3:443 (github.com)`.
-  This holds in every mode, in live output, in the observation report, and in the step record shown by `kizz why`.
+  This holds in every mode, in live output, in the observation report, and in the step record shown by `mku why`.
   Soft refusals are live data only.
   DNS is never a dependency.
 * What it replaces (D9): the port 53 allowance goes; the glibc probe rule and its write shutdown stay.
-  Kizz's own build names GitHub by plain names in place of CIDR blocks; `github_network`,
+  MKUltra's own build names GitHub by plain names in place of CIDR blocks; `github_network`,
   `github_rules` and `github_cidrs` stay in `stdlib/service/github.star`.
 * Tests (D10) use loopback and fake upstream DNS servers only, as [Testing](#testing) says.
   They cover glibc, musl and Go clients, TCP DNS, listed, unlisted, alias, SVCB-hint and CNAME names, `network = False`,
   forwarding under `True`, a bypass to `8.8.8.8:53`, port 853, the resolver sockets and their variables, the reply-source rewrite,
-  the peer check, an IPv6 nameserver without `::1`, the report and `kizz why`, an unchanged step key,
+  the peer check, an IPv6 nameserver without `::1`, the report and `mku why`, an unchanged step key,
   and two parallel builds on one cache.
   Since the decision of 2026-12-18 the two variables no longer exist, and their tests go with them.
 
@@ -2671,10 +2675,10 @@ Phase 29 builds it.
 * The checks see `connect` and sends with an address.
   A socket that arrives already connected, inherited or passed over a Unix socket, is not checked.
 * `bind` and listening are not governed.
-* Since the decision of 2026-12-16, a command's own lookups of a listed name are answered from kizz's name cache,
+* Since the decision of 2026-12-16, a command's own lookups of a listed name are answered from MKUltra's name cache,
   so a name whose addresses rotate is no longer denied for it; a tool that uses DoH only is covered by the warm cache.
 * DoH on port 443 cannot be told apart from other HTTPS, so its names are neither seen nor recorded.
-* A racing thread can still swap the address of an unconnected send to port 53 between kizz's write and the kernel's read,
+* A racing thread can still swap the address of an unconnected send to port 53 between MKUltra's write and the kernel's read,
   as it can for any allowed send.
 * Since the decision of 2026-12-18, `sockets` has the limits of its own: a socket inherited already connected, `socketpair`,
   and a socket inherited already bound or bound without a name are not covered, and `bind` and `listen` are never refused.
@@ -2687,7 +2691,7 @@ Phase 29 builds it.
   the denial report and the warnings; `caching.md` that the allow-list is not a dependency;
   `execute-report.md` the protocol and denial fields; and `fetching.md` that `fetch()` is unaffected.
   They state the CDN sentence and the limits above plainly.
-* Kizz's own `run` steps pass under default-deny.
+* MKUltra's own `run` steps pass under default-deny.
   `network = True` goes only on the commands that actually need the network,
   and once allow-lists work those commands get allow-lists instead, as a working demonstration of the principle.
 * Tests use loopback and the fake resolver only.
@@ -2699,7 +2703,7 @@ Phase 29 builds it.
 
 ## Explaining decisions
 
-Kizz records why every command ran and prints it, so nobody has to guess why something keeps rebuilding.
+MKUltra records why every command ran and prints it, so nobody has to guess why something keeps rebuilding.
 
 These are the reasons:
 
@@ -2715,12 +2719,12 @@ These are the reasons:
   then what changed about it (it appeared or disappeared, or its content, size, type, permissions, owner, timestamps,
   extended attributes, directory entries, entry order or link target changed, or, for a path that was not read,
   each field that differs), and, as a separate note after the change, who last wrote it: this command on its previous run,
-  another task's command or program in this build, a command or task program of an earlier build, or something outside kizz
+  another task's command or program in this build, a command or task program of an earlier build, or something outside MKUltra
 * the machine state that the step names changed: each changed value, old and new
 * the command is marked `always`
 * its task is marked `cache=never`
 * the task is interactive, so the command is untraced and runs every time
-* `kizz run --no-cache` was given
+* `mku run --no-cache` was given
 * the previous run could not be cached, and why: with each file that something other than the command changed while it ran,
   after the command read it, as `changed by something else while the command ran`, or each system call that the tracer does not know
 
@@ -2733,12 +2737,12 @@ so the warning arises when a step that runs in every build, because it is marked
 or it reruns for a self-inflicted reason itself, writes an input of the step,
 or when a command changes the content of its own input on every run and its builds stop before it settles,
 which the early stop of [Order of execution](#order-of-execution) makes a failed build.
-Wherever that warning is printed whole, by `kizz why`, under `--verbose` and in a build's summary when warnings are not held,
+Wherever that warning is printed whole, by `mku why`, under `--verbose` and in a build's summary when warnings are not held,
 it is a [detail](#explaining-decisions): the step, its command and the reason, ended with `:`,
 then each input in backticks on its own line, indented by two spaces:
 
 ```text
-warning: step 1 of kizz.md:10 (Check) (`cat a.txt b.txt`) re-ran in consecutive builds for the same self-inflicted reason, and the build itself changes these inputs every time; add an ignore pattern for any that is not a real input:
+warning: step 1 of mkultra.md:10 (Check) (`cat a.txt b.txt`) re-ran in consecutive builds for the same self-inflicted reason, and the build itself changes these inputs every time; add an ignore pattern for any that is not a real input:
   `a.txt`
   `b.txt`
 ```
@@ -2746,15 +2750,15 @@ warning: step 1 of kizz.md:10 (Check) (`cat a.txt b.txt`) re-ran in consecutive 
 Under `--explain` the same reason follows the step's reasons as `warning: re-ran in consecutive builds …:`, with the same list.
 The one line of the kind `self-inflicted reruns` in a build's held warnings is unchanged: it holds a count, never an input.
 
-`kizz build` prints a short status from the [fixed vocabulary](#statuses) for each task and step that ran, never the detail.
-The detail of a reason, its reason and its list, is printed under `--verbose`, by `--explain` and by `kizz why`, in one form:
+`mku build` prints a short status from the [fixed vocabulary](#statuses) for each task and step that ran, never the detail.
+The detail of a reason, its reason and its list, is printed under `--verbose`, by `--explain` and by `mku why`, in one form:
 
 ```text
 ran because:
   the previous run could not be cached: 1 file changed after the command read it:
     `Cargo.lock`: changed by something else while the command ran
   1 input changed since:
-    read  `src/lib.rs`: content changed (hash differs); last written by something outside kizz
+    read  `src/lib.rs`: content changed (hash differs); last written by something outside MKUltra
 ```
 
 * The reason is on its own line, ended with `:` when a list follows.
@@ -2772,49 +2776,49 @@ ran because:
   the files of the warning for files changed by something else during a run,
   the connections of the warning for network or socket connections
   (since the decision of 2026-12-18 that warning is removed, and the refused Unix sockets are listed instead),
-  the paths of a failure block that the task looked for and did not find, and, in `kizz why`,
+  the paths of a failure block that the task looked for and did not find, and, in `mku why`,
   untracked `/proc` and `/sys` accesses and connections.
 * Under `--verbose` a list longer than 20 entries shows its first 20 and then one line, `… and N more`;
   a list of 20 or fewer is shown whole.
-  `--explain` and `kizz why` give every entry, with no cap.
+  `--explain` and `mku why` give every entry, with no cap.
 * Environment values keep their rule: names in the detail, values only with `--verbose`.
-* `kizz run` prints, for each command it runs, a one-line reason: each reason with the count of its list in parentheses,
+* `mku run` prints, for each command it runs, a one-line reason: each reason with the count of its list in parentheses,
   such as `the arguments changed (2 words)`, never the list itself; changed inputs name the first self-inflicted one directly,
   or else the first one as `` <kinds> `path`: <change> ``, such as `` read `src/lib.rs`: content changed (hash differs) ``,
   and count the rest, as `, and 2 more inputs changed`.
 
 `--explain` prints the full reasons under each step line and the narration of each pass.
-`kizz why` prints the reasons stored by the most recent build.
+`mku why` prints the reasons stored by the most recent build.
 For each step, it also shows how the command ended, its exit code or signal, and,
-when the task is selected by `<kizz.md>:<line>` or with `--verbose`, its whole stored output;
+when the task is selected by `<mkultra.md>:<line>` or with `--verbose`, its whole stored output;
 otherwise it shows the number of output lines.
 It reads only what the store already holds, and only the canonical database, so a run's results appear after its merge.
-`kizz why` also lists each step's untracked `/proc` and `/sys` accesses, one to a line with their access kinds,
+`mku why` also lists each step's untracked `/proc` and `/sys` accesses, one to a line with their access kinds,
 so the user can decide whether any should be tracked.
 It also lists each step's connections to the network and to Unix sockets, one to a line.
 Since the decision of 2026-12-16, it also lists the names that each step's command looked up, one to a line,
 with their answered addresses or the reason they were refused, and their count.
 Since the decision of 2026-12-18, it also lists the Unix sockets that each step's command was refused,
-and shows the `inline_shell_reason` of a step; `kizz why --inline-shell-reasons [<target>]` lists those reasons.
+and shows the `inline_shell_reason` of a step; `mku why --inline-shell-reasons [<target>]` lists those reasons.
 It also lists the system calls that a step made and that the tracer does not know, when there are any, one to a line.
-For every command of an interactive task, `kizz why` shows its command line, the reason that the task is interactive,
+For every command of an interactive task, `mku why` shows its command line, the reason that the task is interactive,
 so the command is untraced and runs every time, and how it ended, with no observed accesses.
 For a command marked `interactive = True` it also states that no output is stored because the command had the terminal.
-For each step, `kizz why` also shows its step metadata: the run duration, when the step last ran, when it was last restored,
+For each step, `mku why` also shows its step metadata: the run duration, when the step last ran, when it was last restored,
 the total runs, the cumulative and the average run time, and the total hits,
 for example `cached; 37 hits, last restored at …; ran 4 times, 56s in total, 14s on average`.
 The average is the cumulative time divided by the runs; a step that was never hit shows no restore time.
 
-Kizz also records the fetches of each task's last run, remote modules included, with the task.
+MKUltra also records the fetches of each task's last run, remote modules included, with the task.
 When a task runs in several passes of a build, its record combines them:
 a later pass that asked upstream replaces the earlier pass's decision and revisions,
 while a later pass that made no upstream call and no download
 (`reused`, `fresh`, `immutable`, `at_commit` or `offline`)
 keeps them, so a check or download made earlier in the build is never hidden; the counts add up the files of every pass,
 and a file is counted once, since a fetch writes a file only when its content differs.
-`kizz why` shows them, and so does the report of `kizz run --output`.
+`mku why` shows them, and so does the report of `mku run --output`.
 Each names the source's canonical URL, its kind, its old and new revision, the counts of files written, removed and adopted,
-and how kizz decided:
+and how MKUltra decided:
 
 * checked and changed
 * checked and unchanged
@@ -2826,16 +2830,16 @@ and how kizz decided:
 * reused after a failure, with the error
 
 `--explain` prints the full decision for every fetch.
-In the output of `kizz build`, a fetch that changed files or failed is a step line of its task, with the count of files;
+In the output of `mku build`, a fetch that changed files or failed is a step line of its task, with the count of files;
 an unchanged fetch prints nothing.
-A fetch reused under `on_failure="reuse"` prints nothing during the build, but `kizz why` shows it with its error,
+A fetch reused under `on_failure="reuse"` prints nothing during the build, but `mku why` shows it with its error,
 as it shows one reused under `"warn"`.
-When a remote module changed since the previous build, kizz prints the warning that [Remote modules](#remote-modules) describes.
+When a remote module changed since the previous build, MKUltra prints the warning that [Remote modules](#remote-modules) describes.
 
 ### Access kinds of a changed input
 
 Every changed input of an explanation says first how the command used the path, its access kinds, and then the concrete change,
-field by field where kizz compared fields.
+field by field where MKUltra compared fields.
 A probe is not a read, and the user who wonders whether a path is safe to exclude needs to know which it was.
 The kinds come from the kinds that the step [recorded](#what-is-recorded) for the path, in one fixed vocabulary:
 
@@ -2844,7 +2848,7 @@ The kinds come from the kinds that the step [recorded](#what-is-recorded) for th
 * `exec`: the command ran the path as a program, or the kernel loaded it to run one: the program changed.
 * `list`: the command read the directory's entries: entries appeared (`+ name`) or disappeared (`- name`), or their order changed.
 * `xattr`: the command read or listed the extended attributes: which attributes changed.
-* `probe`: the command checked only existence or metadata and never read the path, so kizz never hashed it: each differing field,
+* `probe`: the command checked only existence or metadata and never read the path, so MKUltra never hashed it: each differing field,
   old and new.
 * `missing`: the command looked for the path and did not find it, and now it appeared.
   `missing` is no recorded access kind: an input whose change is that it appeared has the one kind `missing`,
@@ -2854,7 +2858,7 @@ The kinds come from the kinds that the step [recorded](#what-is-recorded) for th
   because a path that was only written is not something the command consumed.
 * `unknown`: the input holds no access kind.
   An explanation never fails for it; it shows `unknown` alone.
-  A cache of another schema version is refused whole, so a record that kizz reads holds the kinds,
+  A cache of another schema version is refused whole, so a record that MKUltra reads holds the kinds,
   and `unknown` appears only for an input whose record holds none.
 
 The strength order is `read`, `exec`, `list`, `xattr`, `probe`, `missing`, `write`, `unknown`.
@@ -2862,7 +2866,7 @@ The strength order is `read`, `exec`, `list`, `xattr`, `probe`, `missing`, `writ
 because a path that was written was not consumed.
 An input that the command used several ways lists every kind, in that order, joined with `+`, such as `read+probe` or `read+write`.
 Its first kind, the strongest, is its summary kind: the [status](#statuses) counts inputs by it,
-and the records of `kizz build --json` and `kizz run --output` name it as `kind`.
+and the records of `mku build --json` and `mku run --output` name it as `kind`.
 
 The kinds begin the entry's line, padded with spaces to the width of the longest kinds label of its list, then two spaces,
 then the path in backticks, `:` and the note.
@@ -2893,12 +2897,12 @@ A time of day would hide a change of less than a second or of a whole day, and w
 ```text
 ran because:
   2 inputs changed:
-    read   `src/lib.rs`: content changed (hash differs); last written by something outside kizz
-    probe  `/run/.containerenv`: metadata only, not read, so not hashed: inode 1234 → 5678, modified 1764756131.000000000 → 1764756463.000000000; last written by something outside kizz
+    read   `src/lib.rs`: content changed (hash differs); last written by something outside MKUltra
+    probe  `/run/.containerenv`: metadata only, not read, so not hashed: inode 1234 → 5678, modified 1764756131.000000000 → 1764756463.000000000; last written by something outside MKUltra
 ```
 
 A step whose run rewrote some of its own inputs, as [Results that are not cached](#results-that-are-not-cached) says, has,
-under that step in `kizz why`, `--explain` and the `--verbose` detail, a list headed `rewrote N of its own inputs:`,
+under that step in `mku why`, `--explain` and the `--verbose` detail, a list headed `rewrote N of its own inputs:`,
 such as `rewrote 1 of its own inputs:`, with one entry for each rewritten file, its kinds such as `read+write` or `exec+write`:
 
 ```text
@@ -2912,7 +2916,7 @@ with the entry `` read+write  `mise.toml`: rewritten by this command, content ch
 the writer as for any input, and the status `changed (1 read)`.
 A race file keeps its uncacheable explanation, `changed by something else while the command ran`.
 
-Kizz never decides whether excluding a path, by an ignore pattern, is safe: only the user knows what the command does with it.
+MKUltra never decides whether excluding a path, by an ignore pattern, is safe: only the user knows what the command does with it.
 The kinds tell the user what the command did:
 
 * `read` and `exec`: the content reached the command.
@@ -2923,7 +2927,7 @@ The kinds tell the user what the command did:
   Excluding it gives up the cases where the command acts on that metadata.
 * `missing`: the command looked for the path and went on without it; now that it exists, the command can behave differently.
 * `write`: the build itself changes the path, which is the case of a self-inflicted rerun.
-* `unknown`: kizz cannot tell how the path was used.
+* `unknown`: MKUltra cannot tell how the path was used.
 
 The command-line reference has a table, one row for each kind, of what the command did with the path,
 what a change of it can mean for the command's result, and what an ignore pattern for it gives up.
@@ -2935,7 +2939,8 @@ what a change of it can mean for the command's result, and what an ignore patter
   and `--parallel` exits with an error until parallel execution exists.
 * By default, parent directories come before their subdirectories, sibling directories come in sorted order,
   and task blocks come in file order.
-* After each build, kizz records which tasks consumed paths that another task wrote, including directories another task wrote into.
+* After each build, MKUltra records which tasks consumed paths that another task wrote,
+  including directories another task wrote into.
   A task that reuses the same cached steps throughout the build keeps its previously learned producers.
   A task writes a path through its commands and through its program's `fs.write`, `fs.write_json` and `fetch()`.
   A write to a device is no output and joins no tasks, as [Database](#database) says of last writers.
@@ -2946,12 +2951,12 @@ what a change of it can mean for the command's result, and what an ignore patter
   The one exception, decided on 2026-12-13, is a denied network call of a command, which stops the pass and the build:
   see [Network policy of commands](#network-policy-of-commands).
 * If any command ran during a pass, or a task program changed a file with `fs.write`, `fs.write_json` or `fetch()`,
-  kizz checks every selected task again in another pass; a write to a device changes no file.
+  MKUltra checks every selected task again in another pass; a write to a device changes no file.
   A task whose recorded inputs changed runs again: one whose inputs a later task wrote,
   or one that failed and whose looked-for dependencies have since appeared.
   A task whose inputs did not change is a cache hit, and a failed one fails again from the cache without running.
   A pass runs nothing when no command ran in it and no task program changed a file.
-  A `run()` that fails without a record before kizz asks the tracer to start its command is not a command that ran.
+  A `run()` that fails without a record before MKUltra asks the tracer to start its command is not a command that ran.
   A build settles in the passes up to and including the last one that ran a command or changed a file, or in one pass if none did.
   After such a pass, the final pass, which runs nothing, only confirms the build and is not counted.
   A first build may take extra passes to settle; later builds usually settle in one, because the order has been learned.
@@ -2962,71 +2967,72 @@ what a change of it can mean for the command's result, and what an ignore patter
   The build ends when a pass does no work, so no task is unsettled; it succeeds if no task failed in that pass, and fails otherwise.
 * The early stop: at the end of pass K, for K of at least 3,
   when the tasks that did work in pass K are exactly those that did work in pass K-1, the same tasks stayed unsettled,
-  and kizz stops and fails the build.
+  and MKUltra stops and fails the build.
   So a task that changes its own input on every run stops at the end of pass 3,
   and a step that rewrites its input once and then leaves it alone settles in two passes.
   A build that would settle only after the same tasks did work in two passes in a row,
   such as a formatter that needs three runs to reach its fixed point, fails by the early stop.
-* The limit: when pass N still did work and the early stop does not apply, kizz stops and fails the build.
+* The limit: when pass N still did work and the early stop does not apply, MKUltra stops and fails the build.
   N counts every pass, the confirming one included, so with `--max-passes=1` a build succeeds only if nothing runs.
   When both rules apply at the same pass, the early stop is the one reported.
-  `kizz build --max-passes=N` sets N, smaller or larger than the default.
+  `mku build --max-passes=N` sets N, smaller or larger than the default.
   The default is 10 when the order of the selected tasks is learned: when every selected task is known,
   because the cache learned its dependencies for the target expression or a preload hint names it.
   Otherwise the build is a learning run, also when one selected task is new and under `--no-preload` with a cold cache,
   and the default is the larger of 10 and one more than the number of selected tasks.
   So with a learned order, a build whose order is stale across a chain of more than nine tasks stops at 10 passes,
   and its failure names `--max-passes`.
-* Either way kizz names which rule stopped the build, the tasks that did work in the last pass,
+* Either way MKUltra names which rule stopped the build, the tasks that did work in the last pass,
   and the paths that keep changing and who writes them, as [Failures](#failures) says.
-* A missing file is a dependency, never a scheduling signal: kizz never pauses a process to wait for a file to appear.
+* A missing file is a dependency, never a scheduling signal: MKUltra never pauses a process to wait for a file to appear.
 
 ## Preload file
 
 The cache cannot be committed, so a CI run without one would lose the learned task order and rediscover it over extra passes.
-`.kizz.json` preloads kizz with what it would otherwise discover or infer, starting with the learned build order.
-It is not configuration: the user does not configure kizz through it, and it is only a hint.
+`.mkultra.json` preloads MKUltra with what it would otherwise discover or infer, starting with the learned build order.
+It is not configuration: the user does not configure MKUltra through it, and it is only a hint.
 
 ### The one directory
 
-Kizz reads and writes `.kizz.json` only in the directory where kizz runs: the current directory of `kizz build`,
+MKUltra reads and writes `.mkultra.json` only in the directory where MKUltra runs: the current directory of `mku build`,
 where discovery starts.
 A file of that name in a subdirectory is never read, because the directory a build starts in changes the discovered order.
-A build in `crates/` uses `crates/.kizz.json`.
+A build in `crates/` uses `crates/.mkultra.json`.
 A project commits the file of the directory where its CI runs.
-There is no migration from an earlier name: a file named `kizz.preload.json` is neither read nor removed, and is an ordinary file.
+There is no migration from an earlier name: a file named `mkultra.preload.json` is neither read nor removed,
+and is an ordinary file.
 
-`kizz build` writes this one project file by default, and `--no-save-preload` stops it.
-It is the only file of a project that kizz itself writes outside a task program, its fetches and its mirrors.
-Kizz's own writes of it are no task output.
+`mku build` writes this one project file by default, and `--no-save-preload` stops it.
+It is the only file of a project that MKUltra itself writes outside a task program, its fetches and its mirrors.
+MKUltra's own writes of it are no task output.
 The sentences of [Cleaning up the cache](#cleaning-up-the-cache) about cache commands stay true: no cache command touches it.
 
 ### Never a dependency
 
-The `.kizz.json` of the directory where kizz runs is never a dependency of any step or task, in every target.
+The `.mkultra.json` of the directory where MKUltra runs is never a dependency of any step or task, in every target.
 A build writes it, so a step that lists that directory or probes for files in it would otherwise run again on every build.
-The rule holds in every command that records accesses: `kizz build` and `kizz run`, for their commands and their task programs.
-`kizz execute` records no dependencies: its report shows what its program touched, that file included.
+The rule holds in every command that records accesses: `mku build` and `mku run`, for their commands and their task programs.
+`mku execute` records no dependencies: its report shows what its program touched, that file included.
 
 * Step records: every access to the file, whether a read, a probe, a write or an access to its extended attributes,
   is dropped from the step record and counted with the step's other [ignored accesses](#user-exceptions).
 * Writes: the two writers of the file are handled differently.
     * A task program's write of the file, whether by `fs.write()`, `fs.write_json()`, `fetch()` or a mirror,
       and whether it would create, change or remove it,
-      fails the task at once with an error that names the file and says that kizz owns it, and nothing is written.
+      fails the task at once with an error that names the file and says that MKUltra owns it, and nothing is written.
       It fails by every spelling of the path that resolves to the file: relative, with `./` or `..` parts, absolute,
       or through a symbolic link to it, and also when the file already holds exactly the text.
     * A command's write of the file is not blocked and not reported,
-      because kizz cannot stop a command from opening a file for writing; a build whose command does that is a pathological build,
-      not a kizz bug.
+      because MKUltra cannot stop a command from opening a file for writing;
+      a build whose command does that is a pathological build, not an MKUltra bug.
       The write stays ignored: it makes no last-writer entry and no learned-order edge.
 * Learned order: the file makes no learned-order edge, so it neither orders tasks nor gives a build another pass.
-* Listings: the recorded listing of the directory where kizz runs leaves out the file's entry,
+* Listings: the recorded listing of the directory where MKUltra runs leaves out the file's entry,
   and so does the listing that a later cache check compares with it.
   Its appearing, changing or disappearing therefore never makes a step run again and never changes a listing comparison.
 
-It is not configurable: no option, no `kizz.md` setting and no ignore pattern turns it on or off.
-A `.kizz.json` in any other directory, a subdirectory of the directory where kizz runs included, is an ordinary file.
+It is not configurable: no option, no `mkultra.md` setting and no ignore pattern turns it on or off.
+A `.mkultra.json` in any other directory, a subdirectory of the directory where MKUltra runs included, is an ordinary file.
 
 ### Format
 
@@ -3039,33 +3045,33 @@ The `order` section has format 2 and maps each target expression to a list of ta
   "order": {
     "$format": 2,
     "targets": {
-      "ci": ["kizz.md#rustdoc", "kizz.md#site"],
-      "fix": ["kizz.md#rustfmt"],
-      "fix+ci": ["kizz.md#rustfmt", "kizz.md#rustdoc", "kizz.md#site"]
+      "ci": ["mkultra.md#rustdoc", "mkultra.md#site"],
+      "fix": ["mkultra.md#rustfmt"],
+      "fix+ci": ["mkultra.md#rustfmt", "mkultra.md#rustdoc", "mkultra.md#site"]
     }
   }
 }
 ```
 
-Kizz uses the same target expression it uses for task selection,
+MKUltra uses the same target expression it uses for task selection,
 with repeated targets removed and the remaining targets in their original order.
 A format 1 order section can be read for migration.
 Its edges have no target expression, so they supply no ordering hints.
 
 ### Task identity
 
-The task identity is its `kizz.md` path relative to the build directory, followed by `#` and the task's name,
+The task identity is its `mkultra.md` path relative to the build directory, followed by `#` and the task's name,
 or its heading when it has no name.
 Identities must be unique in the project to appear in the file.
 
 ### Reading: a hint, never a failure
 
 Invalid files and sections produce a warning.
-Kizz ignores unknown task identities and uses the first occurrence of a repeated identity.
+MKUltra ignores unknown task identities and uses the first occurrence of a repeated identity.
 
 ### Merging with the learned order
 
-Kizz reads the list for the current target expression and filters it to the selected tasks.
+MKUltra reads the list for the current target expression and filters it to the selected tasks.
 The list supplies ordering hints for tasks whose dependencies the cache has not learned for that expression.
 Cached dependencies for that expression take precedence.
 A hint that would close a cycle is skipped.
@@ -3074,39 +3080,39 @@ Other target expressions do not affect this merge.
 ### Writing
 
 A successful build that selected tasks replaces only the current target expression's list.
-Kizz derives the list from the cache's learned dependencies between selected tasks.
+MKUltra derives the list from the cache's learned dependencies between selected tasks.
 It places producers before consumers using the same traversal as the scheduler, with discovery order for independent tasks.
 A cycle is broken where that traversal encounters it, and each task is listed once.
 
-Kizz preserves the sequences for other expressions and the file's unknown ordinary top-level keys.
+MKUltra preserves the sequences for other expressions and the file's unknown ordinary top-level keys.
 An unchanged list leaves the file and its modification time intact.
 A save migrates a legacy order section to format 2, retaining the newly learned sequence for the expression just built.
-Kizz preserves a file or section with a newer format.
+MKUltra preserves a file or section with a newer format.
 
 ### Options and commands
 
-* `kizz build --no-preload` does not read the file.
+* `mku build --no-preload` does not read the file.
   It still saves the file, regenerated, unless `--no-save-preload` is given too.
-  When it saves, kizz still reads the file, only to compare and to preserve; it then reports no warning about what it finds,
+  When it saves, MKUltra still reads the file, only to compare and to preserve; it then reports no warning about what it finds,
   and an unusable file is replaced silently.
-* `kizz build --no-save-preload` does not write the file.
+* `mku build --no-save-preload` does not write the file.
   It is recommended in CI, so that a build never dirties a checkout.
 
-Only `kizz build` reads or writes the file and has these options.
-`kizz run` neither reads nor writes it, since it runs one task and has no use for an order, and it does not accept the options.
-`kizz list`, `kizz why`, `kizz cache clean`, `kizz cache reset` and `kizz execute` never read, write or delete it.
+Only `mku build` reads or writes the file and has these options.
+`mku run` neither reads nor writes it, since it runs one task and has no use for an order, and it does not accept the options.
+`mku list`, `mku why`, `mku cache clean`, `mku cache reset` and `mku execute` never read, write or delete it.
 
 ### Schema
 
-The file's JSON Schema is published at `https://sakura-industries-llc.github.io/kizz/schemas/kizz.schema.json`,
-from `docs/static/schemas/kizz.schema.json` in the repository `https://github.com/Sakura-Industries-LLC/kizz`.
-That address is the schema's `$id` and the `$schema` of the file kizz writes.
+The file's JSON Schema is published at `https://sakura-industries-llc.github.io/mkultra/schemas/mkultra.schema.json`,
+from `docs/static/schemas/mkultra.schema.json` in the repository `https://github.com/Sakura-Industries-LLC/mkultra`.
+That address is the schema's `$id` and the `$schema` of the file MKUltra writes.
 The schema uses the dialect JSON Schema 2020-12, whose metaschema is `https://json-schema.org/draft/2020-12/schema`.
 
 The schema declares every key the file may hold, its own metadata keys included.
 Every property has `"readOnly": true`, a `title` and a `description`, and the sections have a `title` and a `description` too,
 so that an editor does not offer to change the file.
-`$schema` is a string with `format: uri` whose `examples` hold the published address, so the schema is no stricter than kizz,
+`$schema` is a string with `format: uri` whose `examples` hold the published address, so the schema is no stricter than MKUltra,
 which accepts a file whose `$schema` differs.
 `$format` is `{"type": "integer", "minimum": 1}` at both levels, so a newer file stays valid,
 and its description names the file and section formats.
@@ -3124,30 +3130,30 @@ This is the first version of the rule, to be refined later.
   or runs a command whose program cannot be found or started.
   It also fails when a remote module or a `fetch()` fails, as [Failure policy](#failure-policy) says.
   With `--fail-unchecked`, a task also fails when it leaves a non-zero exit unchecked.
-  When the build ends, kizz prints the error,
+  When the build ends, MKUltra prints the error,
   the Starlark stack and the captured output of the failing command in the task's [failure block](#failures),
   never while the build runs.
 * A failed task does not stop the build: the pass continues with every other task, including tasks that may consume its outputs.
   The one exception, decided on 2026-12-13, is a denied network call of a command, which stops the pass and the build:
   see [Network policy of commands](#network-policy-of-commands).
-* Kizz cannot tell why a task failed.
+* MKUltra cannot tell why a task failed.
   If any of its commands looked for a path and did not find it (`ENOENT`), the task may have failed because that path was missing,
   or it may be failing for another reason.
-  Kizz does not guess: when a path a failed task looked for appears, the task runs again, because it is no longer missing.
+  MKUltra does not guess: when a path a failed task looked for appears, the task runs again, because it is no longer missing.
 * A failed task whose missing paths are all still missing, and whose other inputs are unchanged, has nothing new to try:
   in later passes it fails again from the cache without running.
   As for any task, a change to anything else it depended on also runs it again.
-* A bare program name without `PATH` and an invalid `ignore` or `track` pattern fail their task before kizz starts anything.
-  Kizz checks both before the cache check, so every pass of a build fails such a call the same way.
-* When a pass runs nothing and failures remain, nothing those tasks looked for has appeared, so kizz stops.
+* A bare program name without `PATH` and an invalid `ignore` or `track` pattern fail their task before MKUltra starts anything.
+  MKUltra checks both before the cache check, so every pass of a build fails such a call the same way.
+* When a pass runs nothing and failures remain, nothing those tasks looked for has appeared, so MKUltra stops.
   The build fails with exit status 1.
   Each failed task has its [failure block](#failures) when the build ends, with the paths it looked for and did not find,
   since any of them may be the cause.
 * Steps that finished before a failure keep their cache entries.
-* On Ctrl-C, kizz starts nothing new, the running command receives the interrupt, and its result is not cached.
-  Kizz kills every process of the command that is still running 2 seconds after the interrupt.
+* On Ctrl-C, MKUltra starts nothing new, the running command receives the interrupt, and its result is not cached.
+  MKUltra kills every process of the command that is still running 2 seconds after the interrupt.
   A fetch in progress is aborted within the same 2 seconds, and nothing partial is stored.
-  Kizz then closes the clone's database, merges it back into the canonical one, releases and deletes the lock file,
+  MKUltra then closes the clone's database, merges it back into the canonical one, releases and deletes the lock file,
   and exits with status 130, as [Cache clones](#cache-clones) says.
   While an [interactive command](#interactive-commands) runs, Ctrl-C belongs to that command and interrupts no run,
   as [Interactive tasks](#interactive-tasks) says.
@@ -3156,102 +3162,102 @@ This is the first version of the rule, to be refined later.
   The build fails with exit status 1, and the task's [failure block](#failures) shows the denial,
   as [Network policy of commands](#network-policy-of-commands) says.
 
-### Kizz never panics
+### MKUltra never panics
 
-Kizz never panics: a failure is an error that kizz handles, and a panic is a bug.
+MKUltra never panics: a failure is an error that MKUltra handles, and a panic is a bug.
 The workspace lints forbid code that panics, and `clippy.toml` bans the library calls that panic when the system refuses them.
 
-* Every thread that kizz starts goes through one helper, in `kizz-threads`, which never panics.
+* Every thread that MKUltra starts goes through one helper, in `mkultra-threads`, which never panics.
 * When the system cannot start a thread for the moment (`EAGAIN`), the helper waits and tries again, up to 10 times.
 * The waits are 100, 200, 400, 800, 1,600 and 3,200 milliseconds, then 4 seconds four times: 22.3 seconds in all.
 * Any other error, or a tenth retry that fails, is an error that names the thread and the system's error.
 * A thread that a command's tracer cannot start fails the command's step, and so its task.
-* Anywhere else, kizz prints the error and exits with the status of its own errors: 2, or 125 for `kizz execute`.
+* Anywhere else, MKUltra prints the error and exits with the status of its own errors: 2, or 125 for `mku execute`.
 * A command's parallel work, hashing included, runs on one worker pool of at most 4 threads, never on a global pool.
-* SurrealKV, built from kizz's patched copy, never panics when a thread cannot start, as [Database](#database) says.
+* SurrealKV, built from MKUltra's patched copy, never panics when a thread cannot start, as [Database](#database) says.
 * Discovery walks on the worker pool, and the store's runtime starts no thread of its own.
 * The fetchers start no thread of their own: their HTTP client and its name resolver start none,
-  and any thread that a fetcher needs goes through `kizz-threads`.
-* A write to standard output or standard error that fails, such as one to a closed pipe, is dropped, and kizz goes on.
+  and any thread that a fetcher needs goes through `mkultra-threads`.
+* A write to standard output or standard error that fails, such as one to a closed pipe, is dropped, and MKUltra goes on.
   It fails no step, task or command, and it changes no exit status.
 * Every other call that can panic, such as a `RefCell` borrow or `split_at`, uses a form that cannot.
 * The workspace lints and `clippy.toml` ban each kind of call that can panic, so that new code cannot bring one back.
-* Kizz does not prevent a stack overflow, such as one in Starlark's garbage collector when a program nests values too deeply.
+* MKUltra does not prevent a stack overflow, such as one in Starlark's garbage collector when a program nests values too deeply.
   It catches the overflow instead, with its own handler of `SIGSEGV` and `SIGBUS`, and stops in a controlled way.
-  The handler runs on an alternate signal stack, which the main thread and every thread that `kizz-threads` starts have.
+  The handler runs on an alternate signal stack, which the main thread and every thread that `mkultra-threads` starts have.
   Each of those threads records the guard region of its stack when it starts, where the handler can read it safely.
   The handler acts only on a fault that the kernel reports at an address in the guard region of the faulting thread.
   It then only makes calls that are safe in a signal handler, and it allocates nothing, takes no lock and never panics.
-  It writes a fixed error to standard error, which names the task whose program kizz was evaluating, when there is one.
-  It deletes the lock file when kizz holds one, and exits with the status of kizz's own errors: 2, or 125 for `kizz execute`.
+  It writes a fixed error to standard error, which names the task whose program MKUltra was evaluating, when there is one.
+  It deletes the lock file when MKUltra holds one, and exits with the status of MKUltra's own errors: 2, or 125 for `mku execute`.
   It hands every other fault to the handler that was there before, so a real crash is never swallowed.
-  A command that kizz still traces dies with it, because the kernel kills a tracee whose tracer ends.
+  A command that MKUltra still traces dies with it, because the kernel kills a tracee whose tracer ends.
   The cache stays as a crash leaves it, the run's clone becomes an orphan that the next lock holder recovers,
   and the next build runs normally.
-  When kizz cannot install the handler, it prints a warning and runs without it, so an overflow aborts kizz as before.
-  A thread that cannot get its alternate stack or its guard region runs without them, and its overflow aborts kizz as before.
+  When MKUltra cannot install the handler, it prints a warning and runs without it, so an overflow aborts MKUltra as before.
+  A thread that cannot get its alternate stack or its guard region runs without them, and its overflow aborts MKUltra as before.
 
-## Observing any command with `kizz execute`
+## Observing any command with `mku execute`
 
-`kizz execute` runs one program, traces its whole process tree, and writes an [observation report](#observation-reports).
-It needs no `kizz.md`, no repository and no cache.
-It shows what an existing build or tool touches, which helps to diagnose it before anything moves to kizz.
+`mku execute` runs one program, traces its whole process tree, and writes an [observation report](#observation-reports).
+It needs no `mkultra.md`, no repository and no cache.
+It shows what an existing build or tool touches, which helps to diagnose it before anything moves to MKUltra.
 It is a diagnostic tool: it never restricts the program, and it never caches anything, so every run executes the program.
-Its program's network access is allowed and recorded, as under `network = True`, and `kizz execute` has no network option.
+Its program's network access is allowed and recorded, as under `network = True`, and `mku execute` has no network option.
 
 * Everything after the required `--` is the program and its arguments, and the program runs without a shell.
 * A program name without `/` is looked up in the caller's `PATH`, as `run()` looks one up in the task's.
   Each location that the lookup checks is an observation of the command's first program, as it is a dependency in a build.
   Without `PATH` in the caller's environment, a name without `/` is not found.
 * The program gets the caller's whole environment, unchanged, and the caller's working directory.
-* It keeps kizz's standard input, output and error, process group and session, and kizz mixes nothing into them.
-* Kizz ignores `SIGINT` and `SIGQUIT` while the program runs, as `time` does, and the program gets their default action.
-* Kizz forwards a `SIGTERM` or `SIGHUP` that it receives to the program, so one sent to the process group arrives twice.
-* A signal that kizz was started with ignored stays ignored, for kizz and for the program.
-* Ctrl-Z stops kizz with the program, and `fg` continues both.
-  A traced process may still run after Ctrl-Z until its next traced system call or signal, where it waits for kizz.
+* It keeps MKUltra's standard input, output and error, process group and session, and MKUltra mixes nothing into them.
+* MKUltra ignores `SIGINT` and `SIGQUIT` while the program runs, as `time` does, and the program gets their default action.
+* MKUltra forwards a `SIGTERM` or `SIGHUP` that it receives to the program, so one sent to the process group arrives twice.
+* A signal that MKUltra was started with ignored stays ignored, for MKUltra and for the program.
+* Ctrl-Z stops MKUltra with the program, and `fg` continues both.
+  A traced process may still run after Ctrl-Z until its next traced system call or signal, where it waits for MKUltra.
   A stop signal sent to a traced process alone, such as `kill -STOP`, does not keep it stopped.
-* Kizz waits for the whole process tree to end, then writes the report to `<file>`.
+* MKUltra waits for the whole process tree to end, then writes the report to `<file>`.
   An existing `<file>` is written in place, truncated first; a missing one is created through a hidden file renamed to it.
   The program never sees the report, and the directory that holds `<file>` must exist before the program starts.
 * The report is written whatever happened: the program exited, failed, was killed or could not start, or tracing failed.
-* If kizz itself is killed, the traced processes die with it, and no report is written.
-* Kizz never opens the cache, never takes its lock, and never creates a cache directory.
+* If MKUltra itself is killed, the traced processes die with it, and no report is written.
+* MKUltra never opens the cache, never takes its lock, and never creates a cache directory.
 
 Exit status:
 
 * the program's exit code, or 128 plus the number of the signal that killed it
 * 127 when the program is not found, and 126 when it is found but cannot be run or started
-* 125 when kizz itself fails after it accepted the command line: the tracer failed, or the report could not be written
-* 2 for a command-line error, as for every kizz command, such as a missing `--output` or a missing directory for it
+* 125 when MKUltra itself fails after it accepted the command line: the tracer failed, or the report could not be written
+* 2 for a command-line error, as for every MKUltra command, such as a missing `--output` or a missing directory for it
 
-## Running one task with `kizz run`
+## Running one task with `mku run`
 
-`kizz run <name>` makes kizz a command runner: it finds the task named `<name>` and runs its program once.
+`mku run <name>` makes MKUltra a command runner: it finds the task named `<name>` and runs its program once.
 
-* Discovery is the same as for `kizz build`: the current directory and every directory below it.
-* The task whose `kizz.md` is the fewest directory levels below the current directory wins.
+* Discovery is the same as for `mku build`: the current directory and every directory below it.
+* The task whose `mkultra.md` is the fewest directory levels below the current directory wins.
 * Two tasks of that name at the same level are an error that lists each with its path.
 * A name that no task has is an error that lists the task names under the current directory.
 * The words after `--` are the task's arguments, which its program reads as `task.args`, and nothing else follows the name.
-* Under `kizz run`, `task.selected` is empty, because no target selected the task.
+* Under `mku run`, `task.selected` is empty, because no target selected the task.
 * The task runs once: no other task runs, and no pass follows, even when its program changes a file.
 * It uses and updates the cache as a build does: it takes the cache lock briefly, builds against a [clone](#cache-clones),
   and merges it back when it ends.
 * `--no-cache` runs every command of the task, as if each had `always = True`, and still records each result.
 * No option forces caching: a command marked `always`, or of a task marked `cache=never`, always runs.
-* `--explain`, `--fail-unchecked`, `--cache-unknown-syscalls`, `--offline` and `--dns-server` work as they do for `kizz build`.
+* `--explain`, `--fail-unchecked`, `--cache-unknown-syscalls`, `--offline` and `--dns-server` work as they do for `mku build`.
 * A denied network call fails the run with `run failed` and exit status 1, as in a build.
 * A command's `stdin` is what its `run()` gives, or `/dev/null`, as in a build,
   unless it is an [interactive command](#interactive-commands), which has the terminal.
-* Without `--quiet`, kizz prints each command as it starts, then its output as it comes, as if every `run()` had `stream = True`.
+* Without `--quiet`, MKUltra prints each command as it starts, then its output as it comes, as if every `run()` had `stream = True`.
   A cache hit prints its command marked as cached, then replays its stored output.
-* `kizz run --quiet`, with `--quiet` written after `run`, prints in the [format of a build](#output-of-a-build): no live output,
+* `mku run --quiet`, with `--quiet` written after `run`, prints in the [format of a build](#output-of-a-build): no live output,
   the task and step lines, the held failure block and warnings, and the final line with the verdicts `run succeeded`,
   `run failed` and, when Ctrl-C interrupts it, `run interrupted`.
-  The global option, written before the command, as in `kizz --quiet run <name>`, only leaves out the banner.
+  The global option, written before the command, as in `mku --quiet run <name>`, only leaves out the banner.
 * `--output=<file>` writes an [observation report](#observation-reports) of the commands of the run.
-  `--compact` and `--json` shape it as they do for `kizz execute`.
+  `--compact` and `--json` shape it as they do for `mku execute`.
   Each command that ran is the root of its own process tree, and the task program's own accesses are an entry of their own.
   A cache hit is listed as cached, without observations, so `--no-cache` observes every command.
   `--compact` or `--json` without `--output` is a usage error.
@@ -3261,7 +3267,7 @@ Exit status:
 
 ### Interactive tasks
 
-A task marked `interactive=true` is an interactive task, and `kizz run` is the only command that runs it.
+A task marked `interactive=true` is an interactive task, and `mku run` is the only command that runs it.
 Its `run()` calls marked `interactive = True` give their command the terminal,
 as [Interactive commands](#interactive-commands) says.
 Every command of the task, marked or not, is untraced and never cached, and runs every time it is reached;
@@ -3269,16 +3275,16 @@ an unmarked one has `/dev/null` or the text of `stdin=` as its standard input an
 
 The terminal check:
 
-1. When `kizz run` has selected an interactive task, it checks that interactivity is possible before any of the task's program runs:
+1. When `mku run` has selected an interactive task, it checks that interactivity is possible before any of the task's program runs:
    before the first statement of the program is evaluated and before any command, marked or not, starts.
    The check is made once, here.
-2. The precondition is that kizz's standard input is a terminal.
+2. The precondition is that MKUltra's standard input is a terminal.
    Standard input that is closed, `/dev/null`, a pipe or a file fails it.
-   Any other precondition that kizz needs to give a command the terminal is checked at the same point, by the same rule.
+   Any other precondition that MKUltra needs to give a command the terminal is checked at the same point, by the same rule.
    Standard output and standard error are not checked.
 3. When a precondition fails, the task fails at once with exit status 1, as a failed task and not as a usage error.
    The message names the task, says that it is interactive and needs a terminal, and names the precondition that failed.
-4. Nothing of the task runs, no step record is stored, and kizz closes its clone, merges it back and releases the locks.
+4. Nothing of the task runs, no step record is stored, and MKUltra closes its clone, merges it back and releases the locks.
 5. The check depends on the task's mark alone:
    an interactive task whose program would reach no interactive command fails the same way without a terminal.
    No second check is made when an interactive command is reached.
@@ -3288,57 +3294,57 @@ Options:
 
 * `--quiet`, written after `run`, and `--output=<file>` are usage errors, with exit status 2, for an interactive task.
   `--compact` and `--json` need `--output`, so they cannot be used.
-  Whether a task is interactive is known only after discovery, so these errors are found after kizz has made its clone,
+  Whether a task is interactive is known only after discovery, so these errors are found after MKUltra has made its clone,
   unlike the other report-option errors, which are found before it.
-  Nothing of the task runs, and kizz closes its clone, merges it back and releases the locks.
+  Nothing of the task runs, and MKUltra closes its clone, merges it back and releases the locks.
 * `--no-cache`, `--explain`, `--fail-unchecked`, `--cache-unknown-syscalls`,
   `--offline` and the global options work as for any task.
 
 Output: the `run` line of every command of an interactive task prints before it starts, as for any command,
 with the reason that the task is interactive, so the command is untraced and runs every time.
-Kizz prints nothing while it runs, and the summary counts it among the commands that ran.
+MKUltra prints nothing while it runs, and the summary counts it among the commands that ran.
 
-Signals while an interactive command runs are handled as `kizz execute` handles them:
+Signals while an interactive command runs are handled as `mku execute` handles them:
 
-* Kizz drops `SIGINT` and `SIGQUIT`, which the terminal delivers to the command itself, in kizz's process group.
+* MKUltra drops `SIGINT` and `SIGQUIT`, which the terminal delivers to the command itself, in MKUltra's process group.
   So Ctrl-C belongs to the command and does not interrupt the run.
-* Kizz forwards a `SIGTERM` or `SIGHUP` that it receives to the command once.
-  The run is then interrupted once that command has ended: nothing new starts, kizz closes the clone's database, merges it back,
+* MKUltra forwards a `SIGTERM` or `SIGHUP` that it receives to the command once.
+  The run is then interrupted once that command has ended: nothing new starts, MKUltra closes the clone's database, merges it back,
   releases the lock, and exits with 130.
-* A signal that was ignored when kizz started stays ignored and is never forwarded.
-* Ctrl-Z stops kizz with the command, as for `kizz execute`.
+* A signal that was ignored when MKUltra started stays ignored and is never forwarded.
+* Ctrl-Z stops MKUltra with the command, as for `mku execute`.
 * A command that Ctrl-C killed is like any command that a signal killed: its result has `rc = None` and `signal = 2`,
   `expect` fails the task, and without `expect` the program decides, with the warning for an unchecked exit if it never looks.
   The run is not interrupted by it.
 
-Outside an interactive command, also in an interactive task, `kizz run` handles signals as for any task: Ctrl-C cancels the run,
+Outside an interactive command, also in an interactive task, `mku run` handles signals as for any task: Ctrl-C cancels the run,
 and `SIGTERM`, `SIGHUP` and `SIGQUIT` keep their usual action.
 
-`kizz list` ends the line of every task that has a name with `; runnable, interactive` or `; runnable, not interactive`.
+`mku list` ends the line of every task that has a name with `; runnable, interactive` or `; runnable, not interactive`.
 A task without a name gets no addition, and the summary line does not change.
 An interactive task also shows the option word `interactive=true` among its options:
 
 ```text
-kizz.md:5 (Count the words) [ci] name=count; runnable, not interactive
-kizz.md:13 (Greet) [] name=greet interactive=true; runnable, interactive
-kizz.md:21 (Check) [ci]
-3 tasks in 1 kizz.md file.
+mkultra.md:5 (Count the words) [ci] name=count; runnable, not interactive
+mkultra.md:13 (Greet) [] name=greet interactive=true; runnable, interactive
+mkultra.md:21 (Check) [ci]
+3 tasks in 1 mkultra.md file.
 ```
 
-The records of `kizz build --json` and the observation report do not change: a build never runs an interactive command,
-and `kizz run --output` is refused for an interactive task.
+The records of `mku build --json` and the observation report do not change: a build never runs an interactive command,
+and `mku run --output` is refused for an interactive task.
 
 ## Observation reports
 
 An observation report says what its commands touched, organized by process, for people and for programs.
-`kizz execute` writes one for the command it runs, and `kizz run --output` one for the commands of its task.
+`mku execute` writes one for the command it runs, and `mku run --output` one for the commands of its task.
 It aggregates what the tracer saw: each path appears once in its scope, with every access kind and outcome it had.
 
 * Each command has its arguments, its program, its working directory and its outcome.
 * The outcome is `exited`, `signaled`, `not_found`, `not_executable`, `start_failed` or `failed`.
   `exited` gives the exit code, `signaled` the signal number, and the others an error message.
   `not_found` and `not_executable` mean a missing or unrunnable program, and `start_failed` another failure to start.
-  `failed` means that kizz or its tracer failed, and the report then says that the trace is incomplete.
+  `failed` means that MKUltra or its tracer failed, and the report then says that the trace is incomplete.
 * A command that came from the cache is listed as cached, without observations.
 * The report says whether each command was traced completely, and lists every reason that one was not.
   A reason is a non-native system call, an untraceable call, an unknown system call, a tracer failure or another tracer reason.
@@ -3346,7 +3352,7 @@ It aggregates what the tracer saw: each path appears once in its scope, with eve
 * Every observation is reported, `/proc` and `/sys` included; ignore patterns and other rules of builds do not apply.
 * The totals count the commands, the cached commands, the processes, the programs that are not inherited and the paths.
   They also count the paths of each access kind and the connections.
-* For `kizz run`, the report also lists the task's fetches, with how kizz decided each,
+* For `mku run`, the report also lists the task's fetches, with how MKUltra decided each,
   as [Explaining decisions](#explaining-decisions) says.
 
 A report is hierarchical unless `--compact` is given, and both forms come from the same observations.
@@ -3357,8 +3363,8 @@ A report is hierarchical unless `--compact` is given, and both forms come from t
 * A compact report combines the observations of every process of every command into one set, with each path once.
 * The combined observations of a hierarchical report are exactly those of the compact report of the same run.
 * Paths are sorted, and commands, processes and programs keep their order.
-* When kizz started no process for a command, its tree holds one process without a process ID or status.
-  Its program is the name that kizz looked up, with the locations the lookup checked.
+* When MKUltra started no process for a command, its tree holds one process without a process ID or status.
+  Its program is the name that MKUltra looked up, with the locations the lookup checked.
 
 A report is text unless `--json` is given.
 
@@ -3366,7 +3372,7 @@ A report is text unless `--json` is given.
   Text groups each program's paths by access kind, and gives each path's outcomes after it.
   Under each command, text lists its changed inputs in the form of
   [Access kinds of a changed input](#access-kinds-of-a-changed-input).
-* JSON is for programs: it names its format, `kizz-execute`, and its version, 1.
+* JSON is for programs: it names its format, `mkultra-execute`, and its version, 1.
   A new field may appear without a new version, but a field that changes its meaning or disappears raises the version.
   JSON is indented by two spaces and ends with a newline.
 * Paths and arguments that are not valid UTF-8 appear with each invalid sequence replaced by U+FFFD, in both forms.
@@ -3382,14 +3388,14 @@ A report is text unless `--json` is given.
 
 The top-level object has these fields, in this order:
 
-* `format`: `kizz-execute`
+* `format`: `mkultra-execute`
 * `version`: 1
 * `mode`: `hierarchical` or `compact`
 * `complete`: whether every command that ran was traced completely
 * `totals`: the totals, an object
 * `commands`: the commands, in the order they ran
-* `task_program`: for `kizz run`, the task program's own accesses; otherwise `null`
-* `fetches`: for `kizz run`, the task's fetches; otherwise `null`
+* `task_program`: for `mku run`, the task program's own accesses; otherwise `null`
+* `fetches`: for `mku run`, the task's fetches; otherwise `null`
 * `observations`: in a compact report only, every observation of the report
 * `connections`: in a compact report only, every connection of the report
 
@@ -3405,8 +3411,8 @@ A command has these fields, in this order:
 * `outcome`: an object whose `kind` is the outcome, with `code` for `exited`, `signal` for `signaled`, and `error` otherwise
 * `complete`: whether the command was traced completely, or `null` when it came from the cache
 * `incomplete`: the reasons that it was not, each an object
-* `changed_inputs`: for `kizz run`, the inputs that changed since the command's previous run, in both forms;
-  empty for a cached command, for one that ran for another reason, and always under `kizz execute`, which has no cache
+* `changed_inputs`: for `mku run`, the inputs that changed since the command's previous run, in both forms;
+  empty for a cached command, for one that ran for another reason, and always under `mku execute`, which has no cache
 * `processes`: in a hierarchical report only, the processes in the order they started
 
 A reason has a `kind`: `non_native_system_call`, `untraceable_system_call`, `unknown_system_call`, `tracer_failed` or `other`.
@@ -3419,7 +3425,7 @@ They are new fields of version 1, which a new field leaves unchanged.
 A process has these fields, in this order:
 
 * `id`: its number, unique in the report and counting from 1 across every command
-* `pid`: its process ID, or `null` when kizz started no process
+* `pid`: its process ID, or `null` when MKUltra started no process
 * `parent`: the number of the process that created it, or `null`
 * `exit`: how it ended, or `null` if the tracer did not see it end It is an object whose `kind` is `exited`, with `code`,
   or `signaled`, with `signal`.
@@ -3439,14 +3445,14 @@ Since the decision of 2026-12-16, a command also has `lookups`, the names that i
 A connection of kind `ip` and a denial also have `hosts`, the names that their address came from, as an array.
 A command also has `refusals`, the soft refusals of its run, each with `kind` and `target`; they are live data, never stored.
 Since the decision of 2026-12-18, a refusal's `kind` is `unix_socket` for a Unix socket that `sockets` does not allow,
-and `resolver_socket` only under `kizz execute`.
+and `resolver_socket` only under `mku execute`.
 `task_program` has `task`, the task as output names it, and, in a hierarchical report, `observations`.
 `fetches` lists the task's fetches, remote modules included, in the order its program made them, and is the same in both forms.
 A fetch has these fields, in this order:
 
 * `url`: the canonical URL, which never holds a password, and holds a user name only for `git+ssh`
 * `kind`: `file`, `tree` or `module`
-* `decision`: how kizz decided, one of `changed`, `unchanged`, `fresh`, `reused`, `at_commit`, `immutable`,
+* `decision`: how MKUltra decided, one of `changed`, `unchanged`, `fresh`, `reused`, `at_commit`, `immutable`,
   `offline` and `reused_after_failure`
 * `old_revision` and `new_revision`: each a revision, or `null`
 * `age`: for `fresh`, the seconds since the last successful check; otherwise `null`
@@ -3458,45 +3464,45 @@ A fetch has these fields, in this order:
 
 ```text
 crates/
-  kizz/              the binary: command line (bpaf), terminal output (console), banner (build-info),
+  mkultra/              the binary: command line (bpaf), terminal output (console), banner (build-info),
                      and the scheme registry of the fetchers
-  kizz-core/         the engine, with no Linux code: discovery, Markdown, Starlark runtime, step keys,
-                     cache checks, explanations, ordering, observation reports and running kizz execute,
+  mkultra-core/         the engine, with no Linux code: discovery, Markdown, Starlark runtime, step keys,
+                     cache checks, explanations, ordering, observation reports and running mku execute,
                      and the fetch policy: remote load(), fetch(), mirroring and vendoring
-  kizz-fetch/        the fetch interface: the URL grammar and canonical form, fragment options and their expansion,
+  mkultra-fetch/        the fetch interface: the URL grammar and canonical form, fragment options and their expansion,
                      the fetcher trait, the scheme registry, validators, error classes and a fake fetcher
-  kizz-fetch-net/    the fetchers for https and http, github, git and s3
-  kizz-resolve/      the name lookup interface: host names, the resolver trait with a TTL for each address, the clock
+  mkultra-fetch-net/    the fetchers for https and http, github, git and s3
+  mkultra-resolve/      the name lookup interface: host names, the resolver trait with a TTL for each address, the clock
                      of the name cache, DNS server specs, the parser of resolv.conf nameservers, a fake resolver and
                      a fake clock
-  kizz-dns/          the hickory-dns resolvers, for the system configuration and for each extra DNS server
-  kizz-store/        the cache location, the lock files, the SurrealKV store of typed records, stamps,
+  mkultra-dns/          the hickory-dns resolvers, for the system configuration and for each extra DNS server
+  mkultra-store/        the cache location, the lock files, the SurrealKV store of typed records, stamps,
                      cache clones, the merge and compaction, and the content files of the fetch store
-  kizz-threads/      the one place that starts threads, waiting and retrying while the system cannot start one
-  kizz-trace/        the tracer interface: the run request, the result, the process tree, access kinds,
+  mkultra-threads/      the one place that starts threads, waiting and retrying while the system cannot start one
+  mkultra-trace/        the tracer interface: the run request, the result, the process tree, access kinds,
                      the tracer trait and the platform queries of the core: extended attributes, machine state
                      and error names
-  kizz-trace-linux/  the ptrace and seccomp-bpf tracer
+  mkultra-trace-linux/  the ptrace and seccomp-bpf tracer
 ```
 
-* `kizz-core` depends on `kizz-trace` and `kizz-store`, never on `kizz-trace-linux`.
+* `mkultra-core` depends on `mkultra-trace` and `mkultra-store`, never on `mkultra-trace-linux`.
 * Only the binary wires in the Linux tracer.
-* Every kizz crate that starts a thread does so through `kizz-threads`, which depends on no other kizz crate.
-* `kizz-threads` also holds kizz's handler of stack overflows, because it sets up every thread that kizz starts.
-* `kizz-core` names the task that it evaluates, and `kizz-store` the lock file that it holds, through `kizz-threads`.
-* Tests of `kizz-core` use a fake tracer.
+* Every MKUltra crate that starts a thread does so through `mkultra-threads`, which depends on no other MKUltra crate.
+* `mkultra-threads` also holds MKUltra's handler of stack overflows, because it sets up every thread that MKUltra starts.
+* `mkultra-core` names the task that it evaluates, and `mkultra-store` the lock file that it holds, through `mkultra-threads`.
+* Tests of `mkultra-core` use a fake tracer.
 
 Fetching follows the tracer's pattern:
 
-* `kizz-fetch` is the interface and has no network dependency.
-* `kizz-fetch-net` holds the real fetchers.
+* `mkultra-fetch` is the interface and has no network dependency.
+* `mkultra-fetch-net` holds the real fetchers.
   Only the binary depends on it: it registers the fetchers and gives the registry to the engine.
-* `kizz-core` depends on `kizz-fetch`, never on `kizz-fetch-net`.
+* `mkultra-core` depends on `mkultra-fetch`, never on `mkultra-fetch-net`.
   It owns the fetch policy: the memo of each build, `ttl`, offline use, the failure policy, remote `load()`, `fetch()`, mirroring,
   vendoring and explanations.
-  Its tests use the fake fetcher of `kizz-fetch` and never touch the network.
-* `kizz-store` holds the source and destination records and the content files of the fetch store.
-  It depends on `kizz-fetch` for the validator that a source record keeps, and on nothing else of the fetch crates.
+  Its tests use the fake fetcher of `mkultra-fetch` and never touch the network.
+* `mkultra-store` holds the source and destination records and the content files of the fetch store.
+  It depends on `mkultra-fetch` for the validator that a source record keeps, and on nothing else of the fetch crates.
 * A fetcher has two operations.
   `resolve(source, previous validator)` is the cheap check: it answers "unchanged", or a new validator and resolved revision,
   such as an ETag, a Last-Modified time, a commit ID, a blob or tree ID, or an S3 ETag or listing.
@@ -3507,34 +3513,34 @@ Fetching follows the tracer's pattern:
 * A fetcher is stateless and decides no policy.
   The caller supplies the previous validator, and the store keeps the bytes,
   because `fetch()` must restore a deleted destination and `--offline` must serve content.
-* The scheme registry, fixed when kizz is compiled, maps each scheme to its fetcher.
+* The scheme registry, fixed when MKUltra is compiled, maps each scheme to its fetcher.
   An unknown scheme is an error that lists the supported schemes.
 
 Name lookups for the [network policy of commands](#network-policy-of-commands) follow the same pattern:
 
-* `kizz-resolve` is the interface and has no network dependency and no DNS library.
-* `kizz-dns` holds the hickory resolvers.
+* `mkultra-resolve` is the interface and has no network dependency and no DNS library.
+* `mkultra-dns` holds the hickory resolvers.
   Only the binary depends on it, and it gives the resolvers to the engine.
-* `kizz-core` depends on `kizz-resolve`, never on `kizz-dns`; its tests use the fake resolver of `kizz-resolve`.
-* `kizz-trace` holds the network access of a request, the allow-list with its pure matching, and the denial.
+* `mkultra-core` depends on `mkultra-resolve`, never on `mkultra-dns`; its tests use the fake resolver of `mkultra-resolve`.
+* `mkultra-trace` holds the network access of a request, the allow-list with its pure matching, and the denial.
 
 [DNS interception](#dns-interception), decided on 2026-12-16, keeps these boundaries:
 
-* `kizz-trace` also holds the live allow-list, the redirect interface that a request carries,
+* `mkultra-trace` also holds the live allow-list, the redirect interface that a request carries,
   which gives the endpoint address for a protocol and an original server or none, and the soft refusals of a result.
-* `kizz-trace-linux` holds the memory write, the redirect, the restore, the reply-source rewrite and the soft refusals.
+* `mkultra-trace-linux` holds the memory write, the redirect, the restore, the reply-source rewrite and the soft refusals.
   It has no DNS knowledge and no new dependency.
-* `kizz-resolve` holds the interception interface, with no DNS library: a question, a verdict, the decider trait,
+* `mkultra-resolve` holds the interception interface, with no DNS library: a question, a verdict, the decider trait,
   the endpoint factory trait, and fakes.
-* `kizz-dns` holds the wire format, through `hickory-proto`, and the endpoint with its sockets, on its tokio runtime thread.
+* `mkultra-dns` holds the wire format, through `hickory-proto`, and the endpoint with its sockets, on its tokio runtime thread.
   Only the binary depends on it.
-* `kizz-core` holds the answering policy, as the decider of one command,
+* `mkultra-core` holds the answering policy, as the decider of one command,
   with the allow-list writes and the record of names looked up; its tests use the fakes and open no socket.
-* The binary wires the endpoints of `kizz-dns` into the engine, for `kizz build`, `kizz run` and `kizz execute`.
+* The binary wires the endpoints of `mkultra-dns` into the engine, for `mku build`, `mku run` and `mku execute`.
 
 ## Technology
 
-Kizz is written in Rust, edition 2024, with a minimum Rust version of 1.100.
+MKUltra is written in Rust, edition 2024, with a minimum Rust version of 1.100.
 The command line and output use the same libraries as the cbork CLI: `bpaf` with derive, `console`, `anyhow` and `build-info`.
 
 | Purpose | Crate | Version when planned |
@@ -3547,7 +3553,7 @@ The command line and output use the same libraries as the cbork CLI: `bpaf` with
 | Hashing | `blake3` with `rayon` and `mmap` | 1.8.2, pinned by `starlark` 0.14.2 |
 | Task programs | `starlark` | 0.14.2 |
 | Markdown | `pulldown-cmark` | 0.13.5 |
-| Database | `surrealkv`, built from kizz's patched copy in `vendor/surrealkv` | 1.0.0, re-vendored at 1.4.0 |
+| Database | `surrealkv`, built from MKUltra's patched copy in `vendor/surrealkv` | 1.0.0, re-vendored at 1.4.0 |
 | Records and step keys | `minicbor` with `derive` | 2.3.1 |
 | JSON | `serde_json` | 1.0.154 |
 | Ignore patterns | `globset`, `regex` | 0.4.20, 1.13.1 |
@@ -3556,28 +3562,28 @@ The command line and output use the same libraries as the cbork CLI: `bpaf` with
 | Linux system calls | `libc` | 0.2.191 |
 | Signals | `signal-hook` | 0.4.5 |
 | Test fixtures | `tempfile` | 3.27.0 |
-| URL percent-decoding and encoding | kizz's own, in `kizz-fetch` | none |
-| SHA-256, for `sha256=`, `.kizz.vendor` and SigV4 | `sha2`, without default features | 0.11.1 |
-| HTTP client | `ureq` with `rustls-no-provider` and `socks-proxy`, with kizz's own name resolver and TCP connector | 3.5.2 |
+| URL percent-decoding and encoding | MKUltra's own, in `mkultra-fetch` | none |
+| SHA-256, for `sha256=`, `.mkultra.vendor` and SigV4 | `sha2`, without default features | 0.11.1 |
+| HTTP client | `ureq` with `rustls-no-provider` and `socks-proxy`, with MKUltra's own name resolver and TCP connector | 3.5.2 |
 | TLS | `rustls` with `aws-lc-rs`, `prefer-post-quantum`, `std` and `tls12` | 0.23.48 |
-| TLS trust store | kizz's own reader of `SSL_CERT_FILE`, `SSL_CERT_DIR` or the distribution's bundle, with the PEM parser of `ureq` | none |
+| TLS trust store | MKUltra's own reader of `SSL_CERT_FILE`, `SSL_CERT_DIR` or the distribution's bundle, with the PEM parser of `ureq` | none |
 | HMAC, for SigV4 | `hmac` | 0.13.0 |
-| S3 listings | kizz's own reader of the small XML documents of S3 (a `ListObjectsV2` page and an error), in `kizz-fetch-net` | none |
+| S3 listings | MKUltra's own reader of the small XML documents of S3 (a `ListObjectsV2` page and an error), in `mkultra-fetch-net` | none |
 | DNS resolution, for `network` lists | `hickory-resolver`, with DoT and DoH through `rustls` and `aws-lc-rs` | chosen in phase 27 |
 | Runtime of the resolvers, on one thread of their own | `tokio`, current-thread | chosen in phase 27 |
 
 File locking uses `std::fs::File::lock`, which is `flock` on Linux.
-The fetch crates add only dependencies that start no thread of their own in the kizz process.
+The fetch crates add only dependencies that start no thread of their own in the MKUltra process.
 Each new license is added to `deny.toml` with a comment that names the crate that needs it,
 and this table names each direct dependency that is chosen.
 
 ## Development workflow
 
 * Cargo builds the workspace.
-  Kizz builds itself with the documented tasks in `kizz.md`.
-  Bootstrap installs kizz and uses it to install the pinned tools.
+  MKUltra builds itself with the documented tasks in `mkultra.md`.
+  Bootstrap installs MKUltra and uses it to install the pinned tools.
   `mise.toml` pins cargo-deny, cspell, rumdl and Ruff, installed with `mise install`.
-  Kizz uses the executable on the task's `PATH` when it meets the pinned minimum,
+  MKUltra uses the executable on the task's `PATH` when it meets the pinned minimum,
   and otherwise resolves the pinned install with `mise which`.
   Only the installer tasks install tools.
   Ruff formats `*.star` recursively through `ruff.toml`, excluding build output and vendored code.
@@ -3594,16 +3600,16 @@ and this table names each direct dependency that is chosen.
     * `cspell.json` and `.config/dictionaries/project.dic`
     * `deny.toml`, with `AGPL-3.0-only` as the first-party license
 * `clippy.toml` also bans the library calls that panic when the system refuses them, such as `std::thread::spawn`.
-  Kizz's crates use fallible forms instead, and in them only the helper of `kizz-threads` calls `std::thread::Builder`.
+  MKUltra's crates use fallible forms instead, and in them only the helper of `mkultra-threads` calls `std::thread::Builder`.
 * Source files carry the same copyright and SPDX header as cbork, with `AGPL-3.0-only`;
   files under `stdlib/` carry `Apache-2.0` instead.
 * Anyone adding spelling words, parallel subagents included, only appends lines to `.config/dictionaries/project.dic`.
   The `fix` target sorts the file case-insensitively and removes duplicates.
   The `ci` target checks ordering and uniqueness.
   Case variants collapse into one entry, so add only the canonical form.
-* Tests never use the real cache: every test that runs the engine sets `KIZZ_CACHE_DIR` to a temporary directory.
+* Tests never use the real cache: every test that runs the engine sets `MKULTRA_CACHE_DIR` to a temporary directory.
   Tests never use the real network either, as [Testing](#testing) says.
-* `Cargo.lock` is committed, unlike in cbork, because kizz is a binary.
+* `Cargo.lock` is committed, unlike in cbork, because MKUltra is a binary.
 * The documentation site is a Zola site in `docs/`, with its own templates and styles and no theme or framework.
   Its only script is the asciinema web player of the demo, on one page, with the demo's SVG as its fallback.
   `zola --root docs build` builds it into `docs/public/`, which Git ignores, and fails on a broken internal link.
@@ -3614,14 +3620,14 @@ and this table names each direct dependency that is chosen.
   Zola's table of contents of those pages generates their entries, so a new heading appears without a change to the templates.
   The options of each command and the entries of `run()` are in collapsible `<details>` elements that are closed by default.
   The members of `env`, `fs`, `task` and `json` are open by default, so every command, global and member is one click away.
-* `vendor/surrealkv` holds SurrealKV 1.4.0 with kizz's patch, which `[patch.crates-io]` uses instead of the published crate.
+* `vendor/surrealkv` holds SurrealKV 1.4.0 with MKUltra's patch, which `[patch.crates-io]` uses instead of the published crate.
   The workspace excludes it, and the format, Markdown and spelling checks skip it.
-  Only the changes that `vendor/surrealkv/KIZZ-PATCHES.md` lists may differ from the published crate.
+  Only the changes that `vendor/surrealkv/MKULTRA-PATCHES.md` lists may differ from the published crate.
 
-The [build tasks](kizz.md) define the quality gate, `kizz build fix+ci`.
-Kizz has no Justfile: the gate is the only validation command, run from the worktree.
-Kizz builds with itself, so when a change to kizz is needed for the gate to pass, `./bootstrap.sh` runs first from the worktree,
-so that the installed kizz is built from it, and then the gate runs.
+The [build tasks](mkultra.md) define the quality gate, `mku build fix+ci`.
+MKUltra has no Justfile: the gate is the only validation command, run from the worktree.
+MKUltra builds with itself, so when a change to MKUltra is needed for the gate to pass,
+`./bootstrap.sh` runs first from the worktree, so that the installed MKUltra is built from it, and then the gate runs.
 The target expression selects both sets of tasks and runs shared tasks once per pass.
 A shared task uses `"fix" in task.selected` to decide whether to fix or check.
 
@@ -3632,14 +3638,14 @@ A shared task uses `"fix" in task.selected` to decide whether to fix or check.
   The advisory check reports findings without failing the gate, and `deny.toml` ignores no advisory.
   The dependency bans, licenses and source checks must pass.
 
-The runnable task `demo` records the terminal demo of the README and the documentation site, as `kizz.md` documents.
+The runnable task `demo` records the terminal demo of the README and the documentation site, as `mkultra.md` documents.
 No build tag runs it, so neither `fix` nor `ci` needs `asciinema` or `svg-term`.
-It is run before `kizz run release`, and the release flow commits its recording and the web player that it fetches;
+It is run before `mku run release`, and the release flow commits its recording and the web player that it fetches;
 the gate never writes them.
 
 ## Implementation plan
 
-Run `kizz build fix+ci` in the task worktree to validate changes to the current implementation.
+Run `mku build fix+ci` in the task worktree to validate changes to the current implementation.
 Phases 1, 2 and 3 depend only on phase 0, so separate implementers can build them in parallel.
 Phase 8 depends only on phase 5, so it can be built alongside phases 6 and 7.
 Phases 11 through 21 build [network assets](#network-assets), each after the phases that its dependencies name.
@@ -3650,30 +3656,30 @@ Phase 24 names the [access kinds](#access-kinds-of-a-changed-input) of each chan
 compares self-written inputs by content, and replaces the fixed pass limit with the settling rule and `--max-passes`.
 Phase 25 builds [interactive tasks](#interactive-tasks).
 Phases 26 and 27 build the [network policy of commands](#network-policy-of-commands): phase 26 default-deny,
-and phase 27 the allow-lists and kizz's own DNS lookups.
+and phase 27 the allow-lists and MKUltra's own DNS lookups.
 Phase 29 builds [DNS interception](#dns-interception), decided on 2026-12-16, and phase 30 the recorded demo.
 Phases 31, 32 and 33 build the decision of 2026-12-18: the Unix socket policy, the kinds of `stdin` with `fs.file()`,
 and the inline-shell check.
-Phase 34 builds the agent skill of the decision of 2026-12-19, `kizz skill`.
+Phase 34 builds the agent skill of the decision of 2026-12-19, `mku skill`.
 
 ### Phase 0: workspace scaffold
 
 * The Cargo workspace with the five crates, and the lint and formatting settings copied from cbork.
 * The `rumdl`, `cspell` and `cargo-deny` configuration, with `README.md` and this plan passing the Markdown and spelling checks.
-* The `kizz` binary with every subcommand parsed; every subcommand prints a scaffold message in the cbork stub style.
-* The complete tracer interface in `kizz-trace`: the run request, the result, access kinds, errors and the tracer trait.
-* `kizz build` accepts `--sequential`, the default,
+* The `mku` binary with every subcommand parsed; every subcommand prints a scaffold message in the cbork stub style.
+* The complete tracer interface in `mkultra-trace`: the run request, the result, access kinds, errors and the tracer trait.
+* `mku build` accepts `--sequential`, the default,
   and rejects `--parallel` with an error saying that parallel execution is not implemented yet.
 
-Acceptance: `kizz --help` lists every subcommand, each subcommand prints its stub message,
-`kizz build --parallel` fails with the not-implemented error.
+Acceptance: `mku --help` lists every subcommand, each subcommand prints its stub message,
+`mku build --parallel` fails with the not-implemented error.
 
 ### Phase 1: Linux tracer
 
 Depends on phase 0.
 
 * Process start with `ptrace`, `PR_SET_NO_NEW_PRIVS` and the seccomp-bpf filter, with tracer options that follow forks,
-  clones and `exec` and kill the traced processes if kizz dies.
+  clones and `exec` and kill the traced processes if MKUltra dies.
 * Decoding of the tracked system calls, resolution of relative paths, and reading results at system-call exit.
 * `ENOSYS` for `io_uring_setup`, and incomplete-trace reporting for non-native system-call interfaces.
 * Feeding `stdin`, split and merged capture, live echo of output, and cancellation.
@@ -3691,7 +3697,7 @@ Acceptance, with real processes:
 
 Depends on phase 0.
 
-* The cache location from `KIZZ_CACHE_DIR`, `XDG_CACHE_HOME` and `HOME`.
+* The cache location from `MKULTRA_CACHE_DIR`, `XDG_CACHE_HOME` and `HOME`.
 * The lock file: exclusive `flock`, the holder's details, the waiting message and its updates, deletion on exit,
   takeover after a crash, and the inode check.
 * The SurrealKV store with typed CBOR records encoded with `minicbor`, prefix scans, multi-record transactions and a schema version.
@@ -3707,15 +3713,17 @@ Acceptance:
 
 Depends on phase 0.
 
-* Concurrent discovery of `kizz.md` files from the current directory, with no git filtering,
+* Concurrent discovery of `mkultra.md` files from the current directory, with no git filtering,
   following symbolic links to directories except those that would recurse.
 * Parsing of task blocks: targets, the nearest heading, line numbers, and the warning for untagged `starlark` blocks.
 * Target expressions joined with `+`, and task selection.
-* `kizz list`.
+* `mku list`.
 
-Acceptance: fixture trees covering hidden directories, `kizz.md` files that git ignores
+Acceptance: fixture trees covering hidden directories, `mkultra.md` files that git ignores
 (found and used),
-symbolic links to directories, including one that would recurse (skipped with a warning) and a `kizz.md` reachable through two paths
+symbolic links to directories, including one that would recurse
+(skipped with a warning)
+and a `mkultra.md` reachable through two paths
 (run once), backtick and tilde fences, nested fences, untagged blocks, invalid target names, and a stable order.
 
 ### Phase 4: Starlark runtime
@@ -3758,7 +3766,7 @@ Acceptance, with a fake tracer and real files:
 * Changes to the environment, the arguments, the task block or a loaded module re-run the step.
 * An `always` step that rewrites identical content leaves the steps that depend on it cached.
 * A file that was only checked is never hashed, and a change to its metadata re-runs the step.
-* An access under `/proc` or `/sys` is recorded and shown by `kizz why`, but never causes a re-run unless it is tracked.
+* An access under `/proc` or `/sys` is recorded and shown by `mku why`, but never causes a re-run unless it is tracked.
 
 ### Phase 6: explanations
 
@@ -3766,7 +3774,7 @@ Depends on phase 5.
 
 * Every reason kind, comparison of step specifications through the step-position records, and last-writer attribution.
 * The warning for steps that keep re-running for a self-inflicted reason.
-* `kizz why`, the one-line reasons in `kizz build`, and `--explain`.
+* `mku why`, the one-line reasons in `mku build`, and `--explain`.
 
 Acceptance: golden-output tests for every reason kind, including a step that writes a file and also reads it.
 
@@ -3793,20 +3801,20 @@ Acceptance, end to end with the real tracer and a temporary cache:
 
 Depends on phase 5.
 
-* `kizz cache clean`: a concurrent scan of every recorded path,
+* `mku cache clean`: a concurrent scan of every recorded path,
   and removal of the entries described in [Cleaning up the cache](#cleaning-up-the-cache).
-* `kizz cache reset [path]` and `kizz cache reset --all`, with a confirmation that shows what will be removed, `--yes` to skip it,
+* `mku cache reset [path]` and `mku cache reset --all`, with a confirmation that shows what will be removed, `--yes` to skip it,
   and a refusal to run without a terminal unless `--yes` is given.
 * The cache lock for every cache command.
 
 Acceptance, with a temporary cache:
 
-* After a project directory is deleted, `kizz cache clean` removes its entries and keeps every other project's entries.
+* After a project directory is deleted, `mku cache clean` removes its entries and keeps every other project's entries.
 * A step that depends on a file that has since been deleted is removed,
   and a step that depends on a file that never existed is kept.
-* `kizz cache reset` in a directory removes only the entries for tasks under it, and only after confirmation.
-* Declining the confirmation changes nothing, and `kizz cache reset --all` empties the cache after confirmation.
-* `kizz cache clean` never asks for confirmation.
+* `mku cache reset` in a directory removes only the entries for tasks under it, and only after confirmation.
+* Declining the confirmation changes nothing, and `mku cache reset --all` empties the cache after confirmation.
+* `mku cache clean` never asks for confirmation.
 * Without a terminal, a reset refuses to run unless `--yes` is given, and `--yes` skips the confirmation.
 * A cache command started while a build holds the lock waits for it and says what it is waiting for.
 
@@ -3825,8 +3833,8 @@ Acceptance: a written report of the measurements that lists any follow-up work.
 Depends on phases 7 and 8.
 
 * `tests/tracer-coverage/` is a fixture project.
-  It holds `coverage.c`, the inputs that the program uses, an expectation file and a `kizz.md`.
-* In the `kizz.md`, a `coverage-build` task compiles `coverage.c` with `cc`.
+  It holds `coverage.c`, the inputs that the program uses, an expectation file and a `mkultra.md`.
+* In the `mkultra.md`, a `coverage-build` task compiles `coverage.c` with `cc`.
   A cached `coverage-test` task runs the program.
 * `coverage.c` is plain C that makes every tracked system call, in several variants.
   It checks the result of every call, and calls that only some platforms have are compiled only there.
@@ -3834,8 +3842,8 @@ Depends on phases 7 and 8.
   and one whose interpreter is missing.
 * The expectation file lists each path under the task directory that the run must record.
   Each entry gives the path's access kinds, its state, the calls that touch it and its platforms.
-* An end-to-end test copies the fixture to a temporary directory and runs `kizz build coverage-build` there.
-  It then resets the copy's cache entries with `kizz cache reset` and runs `kizz build coverage-test`.
+* An end-to-end test copies the fixture to a temporary directory and runs `mku build coverage-build` there.
+  It then resets the copy's cache entries with `mku cache reset` and runs `mku build coverage-test`.
   It compares the step that `coverage-test` recorded with the expectation file.
 * A `coverage-changes` task runs the program in modes that read or run a file and then rewrite it,
   one for each way in which a command first reads a file, and in a mode that writes a file before it reads it.
@@ -3843,7 +3851,7 @@ Depends on phases 7 and 8.
   and once for each of two numbers that the tracer does not know, 400 and 1,000,000.
 * `coverage.c` also binds, connects and sends to Unix sockets, and connects and sends to loopback addresses.
 * Another test runs the program through the Linux tracer with the process tree, without a cache.
-* A test runs the program with `kizz execute` too, and compares both of its reports with the expectation file.
+* A test runs the program with `mku execute` too, and compares both of its reports with the expectation file.
 
 Acceptance, end to end with the real tracer and a temporary cache:
 
@@ -3855,21 +3863,21 @@ Acceptance, end to end with the real tracer and a temporary cache:
 * Each step of `coverage-changes` that rewrites a file it read is not cached, and the reason names the file.
 * The step that writes its file before it reads it is cached.
 * Each step of `coverage-incomplete` is not cached, with a reason that names its system call or number.
-* With `kizz build --cache-unknown-syscalls`, the steps of the two numbers are cached and their records list them.
+* With `mku build --cache-unknown-syscalls`, the steps of the two numbers are cached and their records list them.
 * Each expected connection for the platform is recorded, and no other connection.
 * The step's record holds every part of the machine state, with the kernel release that the test reads itself.
 * The process tree combines to exactly the run's accesses, holds each child under its parent, and no process for a thread.
 * For each expected path, the tree records exactly the outcomes that the entry's sources give each of its kinds.
 * Each `coverage-incomplete` call and unknown number appears in the tree as a reason of the program that made it.
-* `kizz execute --compact --json` of the program records exactly the expected paths, kinds and outcomes under the task directory.
+* `mku execute --compact --json` of the program records exactly the expected paths, kinds and outcomes under the task directory.
 * Its hierarchical report combines to exactly its compact report.
-* For each `coverage-incomplete` call and number, the report of `kizz execute` says that the trace is incomplete and names it.
+* For each `coverage-incomplete` call and number, the report of `mku execute` says that the trace is incomplete and names it.
 
 ### Phase 11: fetch interface
 
 Depends on phase 0.
 
-* The crate `kizz-fetch`, with no network dependency.
+* The crate `mkultra-fetch`, with no network dependency.
 * Sources parsed by the grammar of [Sources and URLs](#sources-and-urls), with their kind, whether they are immutable,
   their canonical URL, and a display form that redacts a password and, for every scheme other than `git+ssh`, the whole userinfo.
 * Telling a remote `load` target from a local one, resolving a relative module path against a source,
@@ -3911,8 +3919,8 @@ Depends on phases 2 and 8.
 * Source records and destination records in the store, and a new schema version.
 * Content files under `<cache>/fetch/`, written through a temporary file, and the directory of the git repositories,
   as [Fetched content](#fetched-content) says.
-* `kizz cache reset --all` also removes `<cache>/fetch/`.
-* `kizz cache clean` also removes unreferenced content files, leftover temporary files,
+* `mku cache reset --all` also removes `<cache>/fetch/`.
+* `mku cache clean` also removes unreferenced content files, leftover temporary files,
   and destination records whose directory no longer exists.
 
 Acceptance, with a temporary cache:
@@ -3923,8 +3931,8 @@ Acceptance, with a temporary cache:
 * The content writer returns the BLAKE3 hash, SHA-256 hash and size of the bytes, a failed write leaves no content file,
   the same content written twice is one file, and a file larger than the copy buffer is never held in memory.
 * A cache of the previous schema version is refused with the message that names both versions.
-* `kizz cache reset --all --yes` leaves no `fetch/` directory.
-* `kizz cache clean` removes an unreferenced content file,
+* `mku cache reset --all --yes` leaves no `fetch/` directory.
+* `mku cache clean` removes an unreferenced content file,
   a leftover temporary file and the destination record of a deleted directory, keeps what is still referenced or still exists,
   and reports the counts.
 
@@ -3935,7 +3943,7 @@ Depends on phases 5, 11 and 12.
 * The fetch cache that the engine owns for one build: the scheme registry, the store, the memo, the offline switch,
   the wall clock and the cancellation signal.
   The engine takes the registry and the offline switch from its caller; by default the registry is empty and the build is online.
-* One operation that brings a source up to date and says how kizz decided,
+* One operation that brings a source up to date and says how MKUltra decided,
   with the rules of [When a source is checked](#when-a-source-is-checked) and [Failure policy](#failure-policy),
   and one that fetches the content of named tree entries that the store does not hold yet.
 * Warnings of the `"warn"` policy, collected for the caller to print.
@@ -3954,14 +3962,14 @@ Acceptance, with the fake fetcher, whose call log shows whether a check happened
 * The next build passes the stored validator to `resolve`.
 * After one file of a tree changes upstream, only that file is downloaded.
 * A cancelled fetch stores nothing partial and is not remembered as a failed check.
-* `kizz-core` depends on `kizz-fetch` and not on `kizz-fetch-net`.
+* `mkultra-core` depends on `mkultra-fetch` and not on `mkultra-fetch-net`.
 
 ### Phase 14: fetchers
 
 Depends on phase 13.
 
-* The crate `kizz-fetch-net`, with the fetchers for `https` and `http`, `github`, `git+https`, `git+ssh` and `git+file`, and `s3`,
-  as [Credentials and transport](#credentials-and-transport) says.
+* The crate `mkultra-fetch-net`, with the fetchers for `https` and `http`, `github`, `git+https`, `git+ssh` and `git+file`,
+  and `s3`, as [Credentials and transport](#credentials-and-transport) says.
 * The binary builds the scheme registry and gives it to the engine.
   No task program can reach a fetcher yet, so nothing a user can reach changes.
 
@@ -3980,7 +3988,7 @@ Acceptance, against loopback servers and local repositories:
   a tree lists files with their executable bits, and symbolic links and submodules with their kinds,
   and listing it transfers no blob; one bare, partial repository serves each remote, fetching entries transfers only their blobs,
   and a changed file transfers one blob; the helper runs in a new session with no controlling terminal,
-  and its environment and input hold the settings that prevent prompts, with no ssh setting of kizz's;
+  and its environment and input hold the settings that prevent prompts, with no ssh setting of MKUltra's;
   a host or user name that begins with `-` is refused before `git` runs;
   a missing `git` gives the message that it is needed only for `git+` URLs; and a cancelled fetch leaves no process behind.
 * S3: anonymous requests carry no signature, and a signed request matches a known SigV4 test vector;
@@ -4070,43 +4078,43 @@ Acceptance, with the fake fetcher and end to end:
 
 Depends on phase 17.
 
-* `vendor=True` and `.kizz.vendor`, as [Vendoring](#vendoring) says.
+* `vendor=True` and `.mkultra.vendor`, as [Vendoring](#vendoring) says.
 * The reference entry for `vendor`, and the guide's section on vendoring.
 
 Acceptance, with the fake fetcher and end to end:
 
-* The first vendoring writes `.kizz.vendor` in its format, and `sha256sum --check .kizz.vendor` succeeds in the destination.
+* The first vendoring writes `.mkultra.vendor` in its format, and `sha256sum --check .mkultra.vendor` succeeds in the destination.
 * An unchanged tree, or a moved `ref` that changes no selected file, leaves the file's bytes and modification time unchanged.
 * With `vendor=True` the cache holds no destination record, and the file wins over a record that disagrees with it.
-* The mirror table holds with the file as the record, and the rules for `.kizz.vendor` itself hold.
-* End to end, `kizz run <name>` vendors a tree, and `kizz build` of another target does not rewrite it.
-* Kizz's own temporary files that a killed kizz left are removed without a warning,
+* The mirror table holds with the file as the record, and the rules for `.mkultra.vendor` itself hold.
+* End to end, `mku run <name>` vendors a tree, and `mku build` of another target does not rewrite it.
+* MKUltra's own temporary files that a killed MKUltra left are removed without a warning,
   and a file that only resembles one stops the mirror.
 
 ### Phase 19: working offline
 
 Depends on phase 18.
 
-* `--offline` on `kizz build` and `kizz run`, as [Working offline](#working-offline) says, and not on `kizz execute`.
+* `--offline` on `mku build` and `mku run`, as [Working offline](#working-offline) says, and not on `mku execute`.
 * The option in the command-line reference, and the guide's section on working offline.
 
 Acceptance, end to end with a loopback server:
 
-* After an online build and with the server stopped, `kizz build --offline` succeeds from the store, makes no connection,
+* After an online build and with the server stopped, `mku build --offline` succeeds from the store, makes no connection,
   and ignores `ttl=0`.
 * With an empty cache, an existing destination is used with a warning and nothing is recorded, a missing one fails the task,
   and a remote module fails the task.
-* A vendored tree offline warns only about mismatches with `.kizz.vendor`.
+* A vendored tree offline warns only about mismatches with `.mkultra.vendor`.
 * The next online build applies the mirror table.
 * A command still connects to the network under `--offline`, and its connection is recorded;
   since phase 26 this holds for a command whose `network` allows the connection.
-* `kizz execute --offline` is a usage error.
+* `mku execute --offline` is a usage error.
 
 ### Phase 20: reset and mirrors
 
 Depends on phase 19.
 
-* `--remove-mirrors` and `--keep-mirrors` on `kizz cache reset`, and the mirror question,
+* `--remove-mirrors` and `--keep-mirrors` on `mku cache reset`, and the mirror question,
   as [Cleaning up the cache](#cleaning-up-the-cache) says.
 * Both options in the command-line reference, and the mirror rules in the caching guide.
 
@@ -4119,25 +4127,25 @@ Acceptance, with a temporary cache:
   "no" to the mirror question removes nothing.
 * Both flags together are a usage error, and either flag without an affected mirror changes nothing.
 * Vendored directories and single-file fetches are never touched.
-* `--all` follows the same rules, and a cache that kizz cannot read as its own refuses `--remove-mirrors`.
+* `--all` follows the same rules, and a cache that MKUltra cannot read as its own refuses `--remove-mirrors`.
 
 ### Phase 21: fetch explanations
 
 Depends on phase 20.
 
 * Each task's fetches, remote modules included, recorded with the task, and the schema version rises.
-* `kizz why`, `--explain`, the one-line output and the report of `kizz run --output`,
+* `mku why`, `--explain`, the one-line output and the report of `mku run --output`,
   as [Explaining decisions](#explaining-decisions) and [Observation report fields](#observation-report-fields) say.
 * The new report fields in the report reference, and the guide's section on seeing what was fetched.
 
 Acceptance:
 
 * Golden-output tests for each decision, for a file, a tree and a remote module.
-* A fetch reused under `"reuse"` or `"warn"` is shown by `kizz why` with its error.
+* A fetch reused under `"reuse"` or `"warn"` is shown by `mku why` with its error.
 * The one-line output names a fetch that changed files and is silent about an unchanged one, and `--explain` shows every fetch.
 * The report holds the fetches in text and JSON, in both forms.
 * No output, record or report holds a credential, a header value or a password.
-* `kizz cache reset <path>` removes the fetch explanations of the tasks under the path.
+* `mku cache reset <path>` removes the fetch explanations of the tasks under the path.
 
 ### Phase 22: build output
 
@@ -4147,14 +4155,14 @@ Depends on phase 21.
   the working directory of an unexpected exit and the fields of each failure,
   with no visible change and no change to a stored encoding.
 * The line model: statuses, times and the layout of [Output of a build](#output-of-a-build), with golden tests, not yet used.
-* `kizz build` prints the progress lines, the `ok:` line and the final line.
-* `kizz why <kizz.md>:<line>`, with how each step ended and its stored output.
+* `mku build` prints the progress lines, the `ok:` line and the final line.
+* `mku why <mkultra.md>:<line>`, with how each step ended and its stored output.
 * Failures are held and printed once, as blocks, when the build ends.
 * Warnings are held and printed after the failures, one line per kind.
 * No streaming in a build; `--verbose` shows steps and their output; `print()` is held, and `print(..., debug=True)` is not.
 * Terminal handling: color, the live status line and the banner.
-* `kizz run --quiet` uses the format of a build.
-* The machine format: `kizz build --json` and `--output=<file>`, with every field in the reference.
+* `mku run --quiet` uses the format of a build.
+* The machine format: `mku build --json` and `--output=<file>`, with every field in the reference.
 * The guides and the measurements page describe the new output, and every page agrees with this section.
 
 Acceptance:
@@ -4173,11 +4181,12 @@ Depends on phase 22.
 
 In this order:
 
-1. Reading `.kizz.json`, with the warnings of [Reading](#reading-a-hint-never-a-failure).
+1. Reading `.mkultra.json`, with the warnings of [Reading](#reading-a-hint-never-a-failure).
 2. The merge of the file's edges with the cache's learned order.
 3. Writing the file, with preservation and newer formats.
-4. The options `--no-preload` and `--no-save-preload` of `kizz build`.
-5. The JSON Schema, with a test that the file kizz writes validates against it, and that the schema is valid against its metaschema.
+4. The options `--no-preload` and `--no-save-preload` of `mku build`.
+5. The JSON Schema, with a test that the file MKUltra writes validates against it,
+   and that the schema is valid against its metaschema.
 
 Acceptance: every rule of [Preload file](#preload-file) has a test, and the reference documents the file,
 the options and the schema.
@@ -4191,8 +4200,8 @@ In this order:
 1. Data: each difference of the cache check holds the access kinds of its observation, each stored changed input holds them,
    a file that was neither read nor run gives one change with its old and new metadata, a type change names both types,
    the stored self-written inputs of a run with whether their content changed, and the schema version rises once for all of it.
-2. Rendering: the kinds and the texts of a change in `kizz why`, `--explain`,
-   the `--verbose` detail and the one-line reason of `kizz run`,
+2. Rendering: the kinds and the texts of a change in `mku why`, `--explain`,
+   the `--verbose` detail and the one-line reason of `mku run`,
    as [Access kinds of a changed input](#access-kinds-of-a-changed-input) says.
 3. Status: `changed (<counts>)`, counted by summary kind, as [Statuses](#statuses) says.
 4. Records: the `input` record of the [machine format](#machine-format)
@@ -4200,7 +4209,7 @@ In this order:
 5. Self-written inputs: the tracer notes the content before a command's first write of a file it read,
    and a file the command rewrote no longer makes its result uncacheable,
    as [Results that are not cached](#results-that-are-not-cached) says.
-6. Settling: unsettled tasks, the early stop and `kizz build --max-passes=N` with its default limits,
+6. Settling: unsettled tasks, the early stop and `mku build --max-passes=N` with its default limits,
    as [Order of execution](#order-of-execution) says.
 7. The reference, with the table of what each kind means for excluding a path, and the caching guide.
 
@@ -4212,7 +4221,7 @@ Acceptance:
 * An input without access kinds shows `unknown` and fails nothing.
 * A cache of the previous schema version is refused with the message that names both versions.
 * The documentation test requires an entry for every new field.
-* Nothing in kizz's output says whether excluding a path is safe.
+* Nothing in MKUltra's output says whether excluding a path is safe.
 * A self-written input with the same content leaves a cacheable result and no further pass;
   one with changed content reruns its step once in the next pass; a race stays uncacheable.
 * A task that changes its own input on every run fails the build at the end of pass 3, naming the early stop;
@@ -4225,12 +4234,12 @@ Depends on phase 24.
 In this order:
 
 1. The task option `interactive=true`, with its configuration errors, as [Tasks](#tasks) says.
-2. The mark of `kizz list`, as [Interactive tasks](#interactive-tasks) shows.
+2. The mark of `mku list`, as [Interactive tasks](#interactive-tasks) shows.
 3. The flag in the step specification, the step key, with a new context version, and the store, with a new schema version.
 4. `run(..., interactive = True)` in the runtime and the engine: its errors, the terminal through the untraced runner, no capture,
    the empty result, and that every command of an interactive task is untraced, never cached and recorded,
    as [Interactive commands](#interactive-commands) says.
-5. `kizz run` for an interactive task: the refused options, the terminal check, the signals, and the pseudo-terminal tests.
+5. `mku run` for an interactive task: the refused options, the terminal check, the signals, and the pseudo-terminal tests.
 6. The guide and reference pages.
 
 Acceptance: every rule of [Interactive commands](#interactive-commands) and [Interactive tasks](#interactive-tasks) has a test,
@@ -4242,7 +4251,7 @@ Depends on phase 25.
 
 In this order:
 
-1. `kizz-trace`: `Protocol`, `NetworkAccess` with `Deny` and `AllowAll`, the network access of a request,
+1. `mkultra-trace`: `Protocol`, `NetworkAccess` with `Deny` and `AllowAll`, the network access of a request,
    and `NetworkDenial` on the result and on a program of the process tree.
    Every request still asks for `AllowAll`, so nothing a user can see changes.
 2. The Linux tracer under `Deny`: a call with an IP destination is skipped with `EACCES`, the tree is killed,
@@ -4253,9 +4262,9 @@ In this order:
    with its row in the status table of [Statuses](#statuses), `build failed` and exit status 1,
    and the warning for socket connections concerns Unix sockets only.
    From here on, a user sees a command's IP network call with `network` unset stop the build with the denial.
-4. The observation report's denial fields, with their reference entries; `kizz run --output` of a denied task shows the denial.
-5. Kizz's own build under default-deny: `network = True` only on the commands that actually need the network,
-   each with the reason in `kizz.md`.
+4. The observation report's denial fields, with their reference entries; `mku run --output` of a denied task shows the denial.
+5. MKUltra's own build under default-deny: `network = True` only on the commands that actually need the network,
+   each with the reason in `mkultra.md`.
 6. The guide and reference pages of default-deny, with what `untraced` means for it.
 7. A test for every default-deny item of the design's test list.
 
@@ -4267,7 +4276,7 @@ Acceptance:
 * `network = True` builds and records exactly as before, and an untraced command connects without a check.
 * A cache hit is neither checked nor denied, and a Unix socket connection still warns and is still cached.
 * The step key is the same for `network = False` and `network = True`, and the policy adds no change to the schema.
-* `kizz build fix+ci` passes with kizz's own build under default-deny.
+* `mku build fix+ci` passes with MKUltra's own build under default-deny.
 
 ### Phase 27: network policy, allow-lists
 
@@ -4277,10 +4286,10 @@ In this order:
 
 1. The rule parser and `network` lists in Starlark, with errors at evaluation;
    until item 6 a step with a list runs as strictly as `network = False`.
-2. `kizz-resolve`: host names, the resolver trait, DNS server specs and their parser, the parser of `resolv.conf` nameservers,
+2. `mkultra-resolve`: host names, the resolver trait, DNS server specs and their parser, the parser of `resolv.conf` nameservers,
    and a fake resolver.
-3. `kizz-dns`: the hickory resolvers, accepted by the dependency policy.
-4. `--dns-server` and `KIZZ_DNS_SERVERS`, additive, with their usage errors and reference entries,
+3. `mkultra-dns`: the hickory resolvers, accepted by the dependency policy.
+4. `--dns-server` and `MKULTRA_DNS_SERVERS`, additive, with their usage errors and reference entries,
    and a resolver set that is built only when a step first needs it.
    A user sees the option and the variable; a build without lists does not change.
 5. The shared name cache with single-flight lookups.
@@ -4297,7 +4306,7 @@ In this order:
     the probe rule and the port 53 allowance with blocks, and a block never looked up.
 13. The TTL-aware name cache, decided on 2026-12-15: each address with its record's TTL from every resolver, a floor of 30 seconds,
     a refetch at half the TTL, the union of unexpired answers, and a list fixed when its command starts.
-14. Kizz's own build with allow-lists in place of every `network = True`, as the working demonstration of the principle.
+14. MKUltra's own build with allow-lists in place of every `network = True`, as the working demonstration of the principle.
 15. The guide and reference pages of allow-lists and DNS servers, with the CDN sentence and the limits.
 16. A test for every item of the design's test list.
 
@@ -4313,7 +4322,7 @@ Acceptance:
 * The glibc probe to port 0 or to a rule's port of an allowed address is allowed.
 * Changing a list or the DNS servers leaves a cached step cached, the stored record is unchanged,
   and the policy adds no change to the schema.
-* `kizz build fix+ci` passes with kizz's own build on allow-lists.
+* `mku build fix+ci` passes with MKUltra's own build on allow-lists.
 
 ### Phase 28: cache clones
 
@@ -4333,23 +4342,23 @@ In this order:
 9. The merge.
 10. Finishing a clone, failed merges, and recovery.
 11. The compaction check and `meta/last-compacted`.
-12. `kizz build` and `kizz run` on clones.
-13. `kizz cache clean` and `kizz cache reset` with clones.
-14. `kizz cache optimize`.
-15. `kizz why` shows the step metadata.
-16. Measurement, with `KIZZ_CACHE_TIMINGS`.
+12. `mku build` and `mku run` on clones.
+13. `mku cache clean` and `mku cache reset` with clones.
+14. `mku cache optimize`.
+15. `mku why` shows the step metadata.
+16. Measurement, with `MKULTRA_CACHE_TIMINGS`.
 17. The guide and reference pages.
 
 Acceptance:
 
 * Two builds on one cache run at the same time, and neither waits for the other's whole run.
-* A build after a merged run reuses its results; a run's results are visible to `kizz why` after its merge.
-* A clone that a killed run left is merged by the next build or `kizz cache optimize`,
-  and deleted unread by `kizz cache clean` and `kizz cache reset`.
+* A build after a merged run reuses its results; a run's results are visible to `mku why` after its merge.
+* A clone that a killed run left is merged by the next build or `mku cache optimize`,
+  and deleted unread by `mku cache clean` and `mku cache reset`.
 * The merge keeps the newest stamp, never splices a record, honors the markers, and gives the same result when applied twice.
 * A permanent merge failure drops the clone with a notice; a temporary one leaves it, and the third attempt drops it;
   neither changes the exit status.
-* `clean` and `reset` wait for live clones and name their holders; `kizz cache optimize` reports its tables, sizes and time.
+* `clean` and `reset` wait for live clones and name their holders; `mku cache optimize` reports its tables, sizes and time.
 * A cache of the previous schema version is refused with the message that names both versions.
 * Every new command, option and environment variable has a reference entry, which the documentation test checks.
 
@@ -4359,7 +4368,7 @@ Depends on phases 27 and 28.
 
 This phase builds [DNS interception](#dns-interception), decided on 2026-12-16.
 No crate version changes, `SCHEMA_VERSION` stays 31 and the step key's context version does not rise:
-every new stored field is optional and appended, and a record of the previous kizz still decodes.
+every new stored field is optional and appended, and a record of the previous MKUltra still decodes.
 DNS is never in the step key and never part of the cache check, and a cache hit opens no endpoint and looks nothing up.
 
 In this order:
@@ -4369,24 +4378,24 @@ In this order:
 2. The filter and the decoder: stops for `recvfrom` with a source address, `recvmsg` and `recvmmsg`, and their source addresses.
    This step adds the three calls to the tracked-system-call list of [The Linux tracer](#the-linux-tracer).
 3. The live allow-list: a `DashMap` for each command, read at each check.
-4. `kizz-trace`: the redirect interface of a request and the soft refusals of a result.
+4. `mkultra-trace`: the redirect interface of a request and the soft refusals of a result.
 5. The Linux tracer redirects a `connect` to port 53, restores it, and checks the peer against the endpoint.
 6. The Linux tracer redirects `sendto`, `sendmsg` and `sendmmsg` to port 53, with patches that calls share.
 7. The Linux tracer rewrites the source address of a reply back to the original server.
-8. `kizz-resolve`: the interception interface, with a question, a verdict, the decider and endpoint factory traits, and fakes.
-9. `kizz-dns`: the wire format with `hickory-proto`.
-10. `kizz-dns`: the endpoint of one command, over UDP and TCP, IPv4 and IPv6, tested with a fake upstream.
-11. `kizz-core`: the answering policy of one command.
+8. `mkultra-resolve`: the interception interface, with a question, a verdict, the decider and endpoint factory traits, and fakes.
+9. `mkultra-dns`: the wire format with `hickory-proto`.
+10. `mkultra-dns`: the endpoint of one command, over UDP and TCP, IPv4 and IPv6, tested with a fake upstream.
+11. `mkultra-core`: the answering policy of one command.
 12. The fallback through the warm name cache.
-13. The engine and the binary: every traced command gets its endpoint, in `kizz build`, `kizz run` and `kizz execute`.
+13. The engine and the binary: every traced command gets its endpoint, in `mku build`, `mku run` and `mku execute`.
 14. The implicit port 53 allowance for the nameservers of `/etc/resolv.conf` is removed.
-15. The soft refusal of the `nss-resolve` and `nscd` sockets, with `KIZZ_ALLOW_NSS_RESOLVE` and `KIZZ_ALLOW_NSCD_SOCKETS`.
-    Since the decision of 2026-12-18 the variables are removed and the refusal stays for `kizz execute` only; see phase 31.
+15. The soft refusal of the `nss-resolve` and `nscd` sockets, with `MKULTRA_ALLOW_NSS_RESOLVE` and `MKULTRA_ALLOW_NSCD_SOCKETS`.
+    Since the decision of 2026-12-18 the variables are removed and the refusal stays for `mku execute` only; see phase 31.
 16. The soft refusal of port 853.
-17. The names looked up in the step record, as optional fields, and in `kizz why`.
+17. The names looked up in the step record, as optional fields, and in `mku why`.
 18. The observation report: names looked up, connection names, denial names and soft refusals.
 19. The live output of a build: names looked up under `--verbose`, and the warning for refused lookups.
-20. Kizz's own build with plain GitHub names in place of CIDR blocks.
+20. MKUltra's own build with plain GitHub names in place of CIDR blocks.
 21. The guide and reference pages of DNS interception, with its limits.
 22. The test matrix of the design.
 
@@ -4403,19 +4412,19 @@ Acceptance:
   Since the decision of 2026-12-18 the variables no longer exist; see phase 31.
 * The source of a reply is rewritten to the original server, the peer check accepts a redirect,
   and an IPv6 nameserver without `::1` is refused softly.
-* The report, its JSON fields and `kizz why` show the names looked up.
+* The report, its JSON fields and `mku why` show the names looked up.
 * The step key does not change, and the schema version stays 31.
 * Two parallel builds on one cache, on cache clones, still work.
-* `kizz build fix+ci` passes with kizz's own build on plain GitHub names.
+* `mku build fix+ci` passes with MKUltra's own build on plain GitHub names.
 
 ### Phase 30: the recorded demo
 
 Depends on phase 29.
 
-1. A runnable `demo` task, untraced and in neither `fix` nor `ci`, documented to run before `kizz run release`.
+1. A runnable `demo` task, untraced and in neither `fix` nor `ci`, documented to run before `mku run release`.
    It records, at a fixed terminal size with simulated typing and short pauses,
-   `kizz build` with a fresh temporary cache and warm Cargo directories, the same build again, `kizz why` of a task,
-   and `kizz execute` of a small command, with idle gaps capped near 0.3 seconds, machine-specific paths normalized,
+   `mku build` with a fresh temporary cache and warm Cargo directories, the same build again, `mku why` of a task,
+   and `mku execute` of a small command, with idle gaps capped near 0.3 seconds, machine-specific paths normalized,
    `--banner` for the first build and `--no-banner` after it.
    It writes an animated SVG through `svg-term` for the README, under `docs/static/`,
    and the `.cast` for the asciinema web player of the documentation site.
@@ -4424,35 +4433,35 @@ Depends on phase 29.
 Acceptance:
 
 * The task is listed, runs untraced, and is selected by neither `fix` nor `ci`.
-* `kizz build fix+ci` passes without running it.
+* `mku build fix+ci` passes without running it.
 
 ### Phase 31: the Unix socket policy
 
 Depends on phase 29.
 
 This phase builds the Unix socket policy of the decision of 2026-12-18.
-Crate versions stay frozen while phases 31 to 33 are built, and the release as kizz 0.1.1 follows them;
+Crate versions stay frozen while phases 31 to 33 are built, and the release as MKUltra 0.1.1 follows them;
 `SCHEMA_VERSION` stays 31 and the step key's context version does not rise.
 `sockets` is never in the step key and never part of the cache check.
 
 In this order:
 
-1. `kizz-core`: the `SocketsPolicy` type, its patterns, and the parsing of `run(sockets=...)`.
-2. `kizz-trace` and the Linux tracer: the socket access of a request, the soft refusal, and the own-socket rule;
+1. `mkultra-core`: the `SocketsPolicy` type, its patterns, and the parsing of `run(sockets=...)`.
+2. `mkultra-trace` and the Linux tracer: the socket access of a request, the soft refusal, and the own-socket rule;
    under a pattern list the tracer resolves each socket path within the thread's root before matching (D-C5.1).
 3. The engine: every traced command runs under its step's socket policy; the socket warning goes.
-4. The refused sockets in the step record, as an optional field, in `kizz why` and in the reports.
-5. The resolver-socket special case and its two environment variables are removed; `kizz execute` keeps the refusal.
+4. The refused sockets in the step record, as an optional field, in `mku why` and in the reports.
+5. The resolver-socket special case and its two environment variables are removed; `mku execute` keeps the refusal.
 6. The standard library: `stdlib/os/linux.star` with `resolver_sockets()` and `ssh_agent_sockets()`.
-7. The GitHub helpers pass `sockets=` through, and kizz's release tasks allow the SSH agent.
+7. The GitHub helpers pass `sockets=` through, and MKUltra's release tasks allow the SSH agent.
 
 Acceptance:
 
 * Under `False` and a list, a Unix socket that is not allowed is refused softly and reported, and the command goes on.
 * A socket that the command's own tree bound is allowed under every mode.
-* `kizz execute` refuses the resolver sockets and records every other Unix socket.
+* `mku execute` refuses the resolver sockets and records every other Unix socket.
 * The step key does not change, and the schema version stays 31.
-* `kizz build fix+ci` passes with kizz's own build under the default.
+* `mku build fix+ci` passes with MKUltra's own build under the default.
 
 ### Phase 32: `stdin` kinds and `fs.file()`
 
@@ -4460,80 +4469,80 @@ Depends on phase 31.
 
 1. The `file` value type and `fs.file()`.
 2. Every path-taking parameter accepts a `file`.
-3. `kizz-trace` and the Linux tracer: standard input from bytes or from a file.
+3. `mkultra-trace` and the Linux tracer: standard input from bytes or from a file.
 4. `run(stdin=...)` accepts text, bytes or a `file`, recorded as an input, with new step-key encodings for bytes and files.
 5. `run_result`: the output as bytes.
 
 Acceptance:
 
 * A `stdin` file is opened, not read into memory, recorded as an input, and a missing one fails its step before it starts.
-* Every existing step key stays, and a record of kizz 0.1.0 still decodes.
+* Every existing step key stays, and a record of MKUltra 0.1.0 still decodes.
 
 ### Phase 33: the inline-shell check
 
 Depends on phase 32.
 
-1. `inline_shell_reason`: accepted, stored, shown, and listed by `kizz why --inline-shell-reasons`.
+1. `inline_shell_reason`: accepted, stored, shown, and listed by `mku why --inline-shell-reasons`.
 2. The detection of a shell with an inline script, as a pure function.
 3. The best-practices section on steps instead of inline shell scripts.
-4. Kizz's own build with no inline shell: `which()` in `build/common.star` on the new `fs.executable()` (CA-18.1).
+4. MKUltra's own build with no inline shell: `which()` in `build/common.star` on the new `fs.executable()` (CA-18.1).
 5. The test fixtures and the documentation examples, rewritten or given reasons.
 6. The check is switched on: an inline shell without a reason is an error.
-7. The test matrix across phases 31 to 33, and kizz's own build under the defaults.
+7. The test matrix across phases 31 to 33, and MKUltra's own build under the defaults.
 8. The closing documentation pass.
 
 Acceptance:
 
 * An inline shell without a reason of at least 20 characters fails at task evaluation with a link to the section.
-* `kizz build fix+ci` passes with no inline shell in kizz's own build.
+* `mku build fix+ci` passes with no inline shell in MKUltra's own build.
 
 ### Phase 34: the agent skill
 
 Depends on phase 33.
 
 This phase builds the agent skill of the decision of 2026-12-19.
-It ships in the unreleased kizz 0.1.1 and changes no crate version, no schema and no step key; `SCHEMA_VERSION` stays 31,
-and only the `kizz` crate changes, with no new dependency.
+It ships in the unreleased MKUltra 0.1.1 and changes no crate version, no schema and no step key; `SCHEMA_VERSION` stays 31,
+and only the `mkultra` crate changes, with no new dependency.
 
 In this order:
 
-1. The full skill, `crates/kizz/skill/SKILL.md`, with its Apache-2.0 notice and `crates/kizz/skill/LICENSE`,
-   embedded and printed by `kizz skill` with the version of the running kizz; the license rule in `AGENTS.md`.
-2. `kizz skill --install <dir>` and `--force`, with the stub `crates/kizz/skill/stub.md`,
+1. The full skill, `crates/mkultra/skill/SKILL.md`, with its Apache-2.0 notice and `crates/mkultra/skill/LICENSE`,
+   embedded and printed by `mku skill` with the version of the running MKUltra; the license rule in `AGENTS.md`.
+2. `mku skill --install <dir>` and `--force`, with the stub `crates/mkultra/skill/stub.md`,
    written through the `replace()` of `--output`.
 3. The page of the site, `docs/content/skill/_index.md`, generated by `build/gen_skill_docs.py` in the task `skill-docs`,
    and ignored and excluded like the standard library pages.
-4. The reference entry of `kizz skill` in the command-line reference, the pointer in "Working with AI agents",
+4. The reference entry of `mku skill` in the command-line reference, the pointer in "Working with AI agents",
    and the section on installing the skill in `README.md`.
-5. Kizz's own `.agents/skills/kizz/SKILL.md`, written by `kizz skill --install .agents/skills`, the paragraph of `AGENTS.md`,
+5. MKUltra's own `.agents/skills/mkultra/SKILL.md`, written by `mku skill --install .agents/skills`, the paragraph of `AGENTS.md`,
    and the test that the committed file equals the stub.
 6. The test of what the skill and the stub mention: commands, flags and links to the documentation site.
 
 Acceptance:
 
-* The standard output of `kizz skill` equals the embedded text with the version, and its front matter parses.
+* The standard output of `mku skill` equals the embedded text with the version, and its front matter parses.
 * `--install` creates, refuses, overwrites in place with `--force`, and leaves an identical file alone.
-* The page of the site ends with exactly the body that `kizz skill` prints.
+* The page of the site ends with exactly the body that `mku skill` prints.
 * Every command, flag and link that the skill mentions exists.
-* `kizz build fix+ci` passes, and leaves the skill, the stub and `.agents/skills/kizz/SKILL.md` unchanged.
+* `mku build fix+ci` passes, and leaves the skill, the stub and `.agents/skills/mkultra/SKILL.md` unchanged.
 
 ## Testing
 
 * Each crate has unit tests.
-* `kizz-trace-linux` tests trace real processes, so they need `ptrace` and seccomp to be allowed where the tests run.
-* `kizz-core` tests use a fake tracer that performs scripted file operations and reports them.
+* `mkultra-trace-linux` tests trace real processes, so they need `ptrace` and seccomp to be allowed where the tests run.
+* `mkultra-core` tests use a fake tracer that performs scripted file operations and reports them.
 * A fake run that a test builds a report from has every reason, unknown system call and connection of the run in its tree.
 * The tracer's bookkeeping of processes has unit tests that replay forks, threads, `exec` calls, exits and reused IDs.
-* `kizz-trace-linux` tests run commands in both ways and check their process group, streams and forwarded signals.
+* `mkultra-trace-linux` tests run commands in both ways and check their process group, streams and forwarded signals.
   The untraced runner is also tested with a request that keeps the terminal, on a pseudo-terminal that the test opens.
-* `kizz-core` tests show that every command of an interactive task reaches only the untraced runner and is never cached.
+* `mkultra-core` tests show that every command of an interactive task reaches only the untraced runner and is never cached.
 * Tests repeat an `openat2` with `RESOLVE_IN_ROOT` or `RESOLVE_BENEATH` at once while it fails with `EAGAIN`, up to 100 attempts.
-* End-to-end tests run the `kizz` binary on fixture trees with `KIZZ_CACHE_DIR` set to a temporary directory.
+* End-to-end tests run the `mku` binary on fixture trees with `MKULTRA_CACHE_DIR` set to a temporary directory.
 * Tests make thread starts fail on purpose, through a test switch that release builds lack, to check the retries and errors.
-* An end-to-end test runs `kizz build` and `kizz run` on a task program that overflows the stack under a fixed stack limit.
-  It checks the exit status, the message that names the task, that kizz did not abort, and that the lock file is gone.
+* An end-to-end test runs `mku build` and `mku run` on a task program that overflows the stack under a fixed stack limit.
+  It checks the exit status, the message that names the task, that MKUltra did not abort, and that the lock file is gone.
   It then checks that the next build succeeds.
-* A test switch that release builds lack makes kizz fault outside every stack guard, so the test sees kizz die of `SIGSEGV`.
+* A test switch that release builds lack makes MKUltra fault outside every stack guard, so the test sees MKUltra die of `SIGSEGV`.
 * Explanations have golden-output tests.
 * The output of a build has golden-output tests that compare whole output,
   with the example of [Output of a build](#output-of-a-build) as their reference.
@@ -4541,9 +4550,9 @@ Acceptance:
   and end-to-end tests compare output with the time fields removed by one shared, documented test helper.
 * The lines of a build are made by code that takes whether standard output is a terminal, its width and the color policy as values,
   so unit tests pin terminal output without a terminal.
-  One end-to-end test runs the binary on a pseudo-terminal that the test opens with `libc`, which the `kizz` crate already uses,
+  One end-to-end test runs the binary on a pseudo-terminal that the test opens with `libc`, which the `mkultra` crate already uses,
   and no other dependency is added for it.
-* End-to-end tests of interactive tasks run `kizz run` on a pseudo-terminal that the test opens itself, the same way:
+* End-to-end tests of interactive tasks run `mku run` on a pseudo-terminal that the test opens itself, the same way:
   one types input to an interactive command and sees its output live, and others check Ctrl-C, a forwarded `SIGTERM`,
   and the terminal check with standard input that is not a terminal.
   No test depends on the standard input, output or error of the test process, because the gate may run without a terminal.
@@ -4556,32 +4565,32 @@ Acceptance:
   because the lock order keeps a reset and a live clone apart.
 * Merge failures are injected through a test switch that release builds lack; no test depends on file permissions,
   because the gate may run as root.
-* Concurrency tests run two `kizz build` processes on one temporary cache, and kill a run to leave an orphaned clone.
+* Concurrency tests run two `mku build` processes on one temporary cache, and kill a run to leave an orphaned clone.
 * A documentation test requires a reference entry for every Starlark global and every member of `env`, `fs` and `task`.
   It also requires one for every `run()` and `fetch()` parameter and result attribute, task option,
-  and environment variable that kizz reads.
+  and environment variable that MKUltra reads.
   It also requires one for every command and option of the command line, and for every field of the observation report.
   It reads these lists from the code, so a new item without an entry fails it.
 * Tests never use the real network.
-  `kizz-core` tests use the fake fetcher, a public module of `kizz-fetch`, whose call log shows whether a check happened.
-  `kizz-fetch-net` tests and the end-to-end tests of the `kizz` crate use loopback servers that the tests start,
+  `mkultra-core` tests use the fake fetcher, a public module of `mkultra-fetch`, whose call log shows whether a check happened.
+  `mkultra-fetch-net` tests and the end-to-end tests of the `mkultra` crate use loopback servers that the tests start,
   and local repositories that they create and reach through `git+file://`.
-  Like every test that runs the engine, they set `KIZZ_CACHE_DIR` to a temporary directory, and they give each child process,
+  Like every test that runs the engine, they set `MKULTRA_CACHE_DIR` to a temporary directory, and they give each child process,
   the `git` helper included, an explicit environment.
 * A test binary of its own shows that the fetchers start no thread while they resolve host names, connect and transfer.
 * Tests of the network policy use loopback addresses only and never the machine's resolver configuration.
-  `kizz-core` tests use the fake resolver of `kizz-resolve`,
+  `mkultra-core` tests use the fake resolver of `mkultra-resolve`,
   whose call log shows each lookup and whose answers carry TTLs and can change from one lookup to the next, with the fake clock,
-  which they advance instead of waiting for a TTL; `kizz-dns` tests use DNS servers that they start on loopback.
-  End-to-end tests with names replace the system resolver configuration through a developer variable of the `KIZZ_TEST_` family.
-  `kizz-trace-linux` tests check each rule of [Enforcement in the tracer](#enforcement-in-the-tracer) with real processes,
+  which they advance instead of waiting for a TTL; `mkultra-dns` tests use DNS servers that they start on loopback.
+  End-to-end tests with names replace the system resolver configuration through a developer variable of the `MKULTRA_TEST_` family.
+  `mkultra-trace-linux` tests check each rule of [Enforcement in the tracer](#enforcement-in-the-tracer) with real processes,
   and each item of the design's test list has a test.
 * Tests of DNS interception, decided on 2026-12-16, start fake upstream DNS servers on loopback and never query a real server.
   The musl and Go cases use clients that emulate them in every environment,
   a raw `sendto` and `recvfrom` client and a `connect` and `write` and `read` client, so no test needs a musl or a Go toolchain.
-  In debug builds only, the `PORT` of `KIZZ_TEST_RESOLV_CONF` also replaces port 53 as the upstream port of every forward,
+  In debug builds only, the `PORT` of `MKULTRA_TEST_RESOLV_CONF` also replaces port 53 as the upstream port of every forward,
   which is the seam that lets a forward reach a fake server.
-  `kizz-core` tests of the answering policy use the fakes of `kizz-resolve` and open no socket.
+  `mkultra-core` tests of the answering policy use the fakes of `mkultra-resolve` and open no socket.
 * A site test builds the documentation site with `zola` into a temporary directory and reads the sidebar of every page.
   It requires a visible link to each command, Starlark global and member that the documentation test reads from the code.
   It also requires a link to every command option and `run()` parameter, inside a group that is closed by default.
@@ -4593,15 +4602,15 @@ Acceptance:
   Calls that a kernel may lack because a newer Linux added them are checked only where they are available.
   They are `file_getattr`, `file_setattr`, the `xattrat` calls, `open_tree_attr` and `fchroot`.
   The program first makes each one with arguments that cannot succeed, and a call that returns `ENOSYS` is unavailable.
-  `ENOSYS` means that the kernel lacks the call, or that a seccomp filter installed before kizz's own refuses it.
+  `ENOSYS` means that the kernel lacks the call, or that a seccomp filter installed before MKUltra's own refuses it.
   `file_getattr` and `file_setattr` are also unavailable where the file system of the test's directory does not support them.
   A valid `file_getattr` on the parent of that directory shows this: it fails with `EOPNOTSUPP` or `ENOTTY` there.
   Their expected entries name the call they need, and where it is available they are required like every other entry.
   Where it is unavailable, nothing may be recorded at their paths, and the test prints a notice that names the call.
   A `coverage-incomplete` step whose call is unavailable need not be marked as incompletely traced.
-  The `kizz-trace-linux` tests check these calls the same way; every other call is required on every kernel.
-  A seccomp filter installed before kizz's own can refuse a call before the tracer sees it, and then the test of that call fails.
-  If that call marks a run or is unknown, `KIZZ_TEST_SKIP_BLOCKED_SYSCALLS=1` makes the test skip it with a notice.
+  The `mkultra-trace-linux` tests check these calls the same way; every other call is required on every kernel.
+  A seccomp filter installed before MKUltra's own can refuse a call before the tracer sees it, and then the test of that call fails.
+  If that call marks a run or is unknown, `MKULTRA_TEST_SKIP_BLOCKED_SYSCALLS=1` makes the test skip it with a notice.
   On Linux the tests also need a temporary directory on a file system with `user.` extended attributes and file handles.
 
 ## Open questions
@@ -4611,7 +4620,7 @@ New *Proposed* items will be listed here with the phase that needs the answer.
 
 ## Prior art
 
-Kizz belongs to a known family of tracing build systems.
+MKUltra belongs to a known family of tracing build systems.
 These are the closest:
 
 * [Riker](https://www.usenix.org/conference/atc22/presentation/curtsinger) traces plain build scripts with `ptrace` and seccomp-BPF.

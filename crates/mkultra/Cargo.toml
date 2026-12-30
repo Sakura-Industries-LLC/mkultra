@@ -1,0 +1,41 @@
+[package]
+name = "mkultra"
+version = "0.2.0"
+description = "A Linux build engine that traces the commands of mkultra.md tasks and caches their results."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "mku"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+mkultra-core = { path = "../mkultra-core", version = "0.1.0" }
+mkultra-dns = { path = "../mkultra-dns", version = "0.1.0" }
+mkultra-fetch = { path = "../mkultra-fetch", version = "0.1.0" }
+mkultra-fetch-net = { path = "../mkultra-fetch-net", version = "0.1.0" }
+mkultra-resolve = { path = "../mkultra-resolve", version = "0.1.0" }
+mkultra-store = { path = "../mkultra-store", version = "0.1.0" }
+mkultra-threads = { path = "../mkultra-threads", version = "0.1.0" }
+mkultra-trace = { path = "../mkultra-trace", version = "0.1.0" }
+mkultra-trace-linux = { path = "../mkultra-trace-linux", version = "0.1.0" }
+bpaf = { version = "0.9.29", features = ["derive", "autocomplete", "bright-color"] }
+build-info = "0.0.47"
+console = "0.16.6"
+libc = "0.2.191"
+pulldown-cmark = "0.13.6"
+signal-hook = "0.4.6"
+
+[build-dependencies]
+build-info-build = "0.0.47"
+
+[dev-dependencies]
+jsonschema = { version = "0.64.0", default-features = false }
+serde_json = "1.0.154"
+tempfile = "3.27.0"

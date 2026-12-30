@@ -4,16 +4,17 @@ allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 allow-print-in-tests = true
 msrv = "1.100"
+doc-valid-idents = ["MKUltra", ".."]
 
-# Kizz never panics ("Kizz never panics" in architecture.md): these library calls panic
-# when the system refuses them. Every thread starts through kizz_threads instead.
+# MKUltra never panics ("MKUltra never panics" in architecture.md): these library calls panic
+# when the system refuses them. Every thread starts through mkultra_threads instead.
 disallowed-methods = [
-    { path = "std::thread::spawn", reason = "panics when the system cannot start a thread; use kizz_threads::spawn" },
-    { path = "std::thread::Scope::spawn", reason = "panics when the system cannot start a thread; use kizz_threads::spawn_scoped" },
-    { path = "std::thread::Builder::spawn", reason = "only kizz_threads starts threads, retrying while the system cannot; use kizz_threads::spawn" },
-    { path = "std::thread::Builder::spawn_scoped", reason = "only kizz_threads starts threads, retrying while the system cannot; use kizz_threads::spawn_scoped" },
-    { path = "std::thread::Builder::spawn_unchecked", reason = "only kizz_threads starts threads, retrying while the system cannot" },
-    { path = "rayon::ThreadPoolBuilder::build_global", reason = "the global pool panics when it cannot start a thread; use kizz_core::WorkerPool", allow-invalid = true },
+    { path = "std::thread::spawn", reason = "panics when the system cannot start a thread; use mkultra_threads::spawn" },
+    { path = "std::thread::Scope::spawn", reason = "panics when the system cannot start a thread; use mkultra_threads::spawn_scoped" },
+    { path = "std::thread::Builder::spawn", reason = "only mkultra_threads starts threads, retrying while the system cannot; use mkultra_threads::spawn" },
+    { path = "std::thread::Builder::spawn_scoped", reason = "only mkultra_threads starts threads, retrying while the system cannot; use mkultra_threads::spawn_scoped" },
+    { path = "std::thread::Builder::spawn_unchecked", reason = "only mkultra_threads starts threads, retrying while the system cannot" },
+    { path = "rayon::ThreadPoolBuilder::build_global", reason = "the global pool panics when it cannot start a thread; use mkultra_core::WorkerPool", allow-invalid = true },
     { path = "rayon::join", reason = "runs on the global pool outside a pool; run parallel work inside WorkerPool::install", allow-invalid = true },
     { path = "rayon::scope", reason = "runs on the global pool outside a pool; run parallel work inside WorkerPool::install", allow-invalid = true },
     { path = "rayon::scope_fifo", reason = "runs on the global pool outside a pool; run parallel work inside WorkerPool::install", allow-invalid = true },
@@ -27,14 +28,14 @@ disallowed-methods = [
     { path = "tokio::task::block_in_place", reason = "needs a multi-thread runtime, which starts threads that panic when the system cannot start one", allow-invalid = true },
     { path = "tokio::runtime::Runtime::spawn_blocking", reason = "starts a thread of the blocking pool, which panics when the system cannot start one", allow-invalid = true },
     { path = "tokio::runtime::Handle::spawn_blocking", reason = "starts a thread of the blocking pool, which panics when the system cannot start one", allow-invalid = true },
-    # Kizz never panics: each of these panics on a condition met at run time.
+    # MKUltra never panics: each of these panics on a condition met at run time.
     { path = "std::cell::RefCell::borrow", reason = "panics while the cell is mutably borrowed; keep the value in a Cell and take it out to change it" },
     { path = "std::cell::RefCell::borrow_mut", reason = "panics while the cell is borrowed; keep the value in a Cell and take it out to change it" },
     { path = "std::cell::RefCell::take", reason = "panics while the cell is borrowed; use a Cell" },
     { path = "std::cell::RefCell::replace", reason = "panics while the cell is borrowed; use a Cell" },
     { path = "std::cell::RefCell::replace_with", reason = "panics while the cell is borrowed; use a Cell" },
     { path = "std::cell::RefCell::swap", reason = "panics while either cell is borrowed; use a Cell" },
-    { path = "std::sync::Mutex::lock", reason = "may panic when the calling thread already holds the lock; use kizz_threads::lock" },
+    { path = "std::sync::Mutex::lock", reason = "may panic when the calling thread already holds the lock; use mkultra_threads::lock" },
     { path = "std::sync::RwLock::read", reason = "may panic when the calling thread already holds the lock; use try_read with a bounded wait" },
     { path = "std::sync::RwLock::write", reason = "may panic when the calling thread already holds the lock; use try_write with a bounded wait" },
     { path = "std::time::Duration::new", reason = "panics when the nanoseconds overflow the seconds; use Duration::from_secs and checked_add" },
@@ -188,7 +189,7 @@ disallowed-methods = [
     { path = "signal_hook::iterator::SignalsInfo::wait", reason = "panics with \"Unexpected error\" when reading the delivery fails; poll with pending", allow-invalid = true },
 ]
 
-# Kizz never panics: these macros panic when a write fails or a condition fails;
+# MKUltra never panics: these macros panic when a write fails or a condition fails;
 # print!, println!, eprint!, eprintln! and dbg! are caught by the workspace lints.
 disallowed-macros = [
     { path = "std::assert", reason = "panics when the condition fails; return an error instead" },

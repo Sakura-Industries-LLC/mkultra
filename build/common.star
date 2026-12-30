@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-"""Explicit task environment overrides and tool version checks for kizz's build."""
+"""Explicit task environment overrides and tool version checks for MKUltra's build."""
 
 
 def task_env(*names):
@@ -80,7 +80,7 @@ def github(ssh=False, https=False, lfs=False):
 
     `https` allows `github.com` and `api.github.com` on port 443; `ssh` allows `github.com` on port 22 and
     `ssh.github.com` on port 443; `lfs` allows `lfs.github.com` and `github-cloud.githubusercontent.com` on port 443
-    for Git LFS `pre-push` hooks. Because kizz intercepts the command's DNS lookups and serves addresses from
+    for Git LFS `pre-push` hooks. Because MKUltra intercepts the command's DNS lookups and serves addresses from
     its own cache, connections stay aligned with the allow-list even as GitHub's DNS answers rotate.
     """
     rules = []
@@ -158,7 +158,7 @@ def mise_tool(tool):
     """Use a suitable executable on PATH, or resolve the pinned mise install offline.
 
     The executable on `PATH` comes from `which()`, a lookup through `fs.executable()`,
-    rather than a shell's `command -v`: kizz's own build starts no inline shell. It wins when its `--version` run
+    rather than a shell's `command -v`: MKUltra's own build starts no inline shell. It wins when its `--version` run
     succeeds and reports at least the version pinned in `mise.toml`; when `which()` finds none, or the one it
     finds is older or reports no version, the pinned mise install is used.
     """

@@ -299,14 +299,13 @@ JSET
 jsonl
 jsonschema
 kibibytes
-kizz
 kwargs
 kwonlyargs
 lchown
 ldflags
 lgetxattr
 libc
-libkizz
+libmkultra
 libtest
 linkat
 listxattr
@@ -334,6 +333,8 @@ mknod
 mknodat
 mksh
 mktree
+mku
+mkultra
 MLKEM
 mmap
 MMSG
@@ -386,6 +387,7 @@ openat
 opendir
 openpt
 osrelease
+overfitting
 pagable
 partialclone
 partialclonefilter
