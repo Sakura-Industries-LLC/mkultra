@@ -79,8 +79,8 @@ Commands whose exit status matters use `expect = [0]`; the advisory check delibe
 `mku run install-tools` installs every tool in `mise.toml`.
 Bootstrap runs this task using the binary it just installed.
 Each `mise install` task allows only `MISE_INSTALL` from [build/common.star](build/common.star) and GitHub over HTTPS:
-mise's version index, GitHub release assets, the Sigstore trust root for verifying release attestations,
-and (for cspell's npm backend) the npm registry, JSR, and the OSV vulnerability database.
+mise's version index, GitHub release assets, the Sigstore trust root for verifying release attestations, and
+(for cspell's npm backend) the npm registry, JSR, and the OSV vulnerability database.
 Already-installed tools do not need network access.
 
 ```starlark install-tools runnable cache=never
@@ -361,8 +361,8 @@ build_skill_docs()
 ## Render documentation diagrams
 
 [build/diagrams.star](build/diagrams.star) compiles every Typst diagram under `docs/diagrams/`
-(except `theme.typ`) into the ignored `docs/static/diagrams/` directory using the pinned Typst executable
-(no network access needed).
+(except `theme.typ`)
+into the ignored `docs/static/diagrams/` directory using the pinned Typst executable (no network access needed).
 
 ```starlark diagrams tags=[docs,ci]
 load("build/diagrams.star", "build_diagrams")
@@ -519,10 +519,11 @@ Run `mku run demo` first and commit the recording, so the README and the documen
 If the push fails, rerunning from the same commit retries the push cleanly.
 Pushing the tag triggers the [GitHub release workflow](.github/workflows/release.yml).
 The remote `git` push to `origin` (`git@github.com:Sakura-Industries-LLC/mkultra.git`) allows GitHub's SSH names
-(`github.com` on port 22, `ssh.github.com` on port 443) and GitHub's LFS endpoints
-(`lfs.github.com` and `github-cloud.githubusercontent.com` on port 443, used by the `git-lfs` `pre-push` hook)
-via `github(ssh=True, lfs=True)`, and the SSH agent's Unix socket via `ssh_agent_sockets()` from
-[stdlib/os/linux.star](stdlib/os/linux.star); all other `git` commands are local.
+(`github.com` on port 22, `ssh.github.com` on port 443)
+and GitHub's LFS endpoints (`lfs.github.com` and `github-cloud.githubusercontent.com` on port 443,
+used by the `git-lfs` `pre-push` hook) via `github(ssh=True, lfs=True)`,
+and the SSH agent's Unix socket via `ssh_agent_sockets()` from [stdlib/os/linux.star](stdlib/os/linux.star);
+all other `git` commands are local.
 `release_env()` from [build/common.star](build/common.star) inherits the variables that Cargo and `git` need.
 
 ```starlark release runnable cache=never

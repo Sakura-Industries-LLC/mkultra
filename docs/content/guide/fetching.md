@@ -14,8 +14,8 @@ and [`fetch()`](@/reference/starlark.md#fetch)
 MKUltra's own fetches (remote `load()` and `fetch()`) are not subject to command network policies.
 The [`network`](@/reference/starlark.md#network) argument of `run()` applies only to the traced command itself,
 so you do not need to add MKUltra's fetch URLs to a command's `network` allow-list.
-The [standard library](@/guide/stdlib.md) uses `fetch()` this way to download a service's published CIDR blocks (such as GitHub's)
-and turn them into `network` rules.
+The [standard library](@/guide/stdlib.md) uses `fetch()` this way to download a service's published CIDR blocks
+(such as GitHub's) and turn them into `network` rules.
 
 <!-- rumdl-disable-next-line MD057 -->
 ![Diagram showing upstream sources flowing through MKUltra's freshness gate and fetch store into remote loads, single files, mirrors, and vendored trees](../../diagrams/fetching-and-vendoring.png)
@@ -277,7 +277,8 @@ Use `mku build --explain` or `mku run --explain` to print every fetch (including
 ```
 
 * Displayed URLs are canonicalized and never contain passwords; header values and credentials are never printed.
-* Each fetch records how it was decided: checked upstream and changed, checked upstream and unchanged, fresh by `ttl` (with age),
+* Each fetch records how it was decided: checked upstream and changed, checked upstream and unchanged, fresh by `ttl`
+  (with age),
   reused from this build, read at the loading module's commit, immutable, offline, or reused after a failed check (with the error).
 * Any copy used without upstream verification (offline or after a failed check) is marked stale
   (see [`stale`](@/reference/starlark.md#stale)).

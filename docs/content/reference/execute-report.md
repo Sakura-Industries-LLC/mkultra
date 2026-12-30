@@ -70,11 +70,11 @@ and its program entry records the name MKUltra looked up along with every path t
 Each executed command reports whether its trace was complete and lists every reason if it was not.
 Each reason has one of these kinds (JSON name first, text label second):
 
-* `non_native_system_call`, `non-native system call`:
-  a process made a system call through a non-native ABI (32-bit `int 0x80` or x32).
+* `non_native_system_call`, `non-native system call`: a process made a system call through a non-native ABI
+  (32-bit `int 0x80` or x32).
 * `untraceable_system_call`, `untraceable system call`:
-  a process made a call that can change how paths resolve
-  or use a path in a way the tracer does not record (such as `unshare` with `CLONE_NEWNS`).
+  a process made a call that can change how paths resolve or use a path in a way the tracer does not record
+  (such as `unshare` with `CLONE_NEWNS`).
   The call is counted as soon as it is made, whether or not it succeeds.
 * `unknown_system_call`, `unknown system call`: a process made a system call whose number the tracer does not recognize.
   This marks the report incomplete even if a build allows caching such results with `--cache-unknown-syscalls`.
@@ -105,8 +105,8 @@ Each denial reason has one of these kinds (JSON name first, text label second):
 
 * `not_allowed`, `not allowed`: the destination is disallowed—any destination under `network=False`,
   or any destination not matched by a rule for the socket's protocol and destination port under an allow-list.
-* `non_native_call`, `non-native call`: the call used a non-native interface (`int 0x80` or x32) that MKUltra does not inspect,
-  with the call as its detail.
+* `non_native_call`, `non-native call`: the call used a non-native interface
+  (`int 0x80` or x32) that MKUltra does not inspect, with the call as its detail.
 * `unread_destination`, `destination not read`: MKUltra could not read the destination address,
   with what could not be read as its detail.
 * `unspecified_family`, `unspecified address family`: a send used the unspecified address family,
@@ -152,16 +152,16 @@ MKUltra skips the call with `ECONNREFUSED` without denying or killing the comman
 allowing resolvers to fall back to plain DNS or their next server.
 The report lists each soft-refused call once with its target and kind (JSON name first, text label second):
 
-* `resolver_socket`, `resolver socket`: under `mku execute` only,
-  a `connect` to a local resolver Unix socket (`systemd-resolved` or `nscd`) that would otherwise bypass MKUltra's DNS interception.
+* `resolver_socket`, `resolver socket`: under `mku execute` only, a `connect` to a local resolver Unix socket
+  (`systemd-resolved` or `nscd`) that would otherwise bypass MKUltra's DNS interception.
   `mku execute` always refuses these sockets regardless of environment variables; builds refuse them as `unix_socket` instead,
   like any Unix socket not allowed by `sockets`.
-* `unix_socket`, `Unix socket not allowed`: a `connect`, or a send with an address,
-  to a Unix socket (by path or abstract name) that the step's [`sockets`](@/reference/starlark.md#sockets) does not allow and
-  that the command's own process tree did not bind.
+* `unix_socket`, `Unix socket not allowed`: a `connect`, or a send with an address, to a Unix socket
+  (by path or abstract name)
+  that the step's [`sockets`](@/reference/starlark.md#sockets) does not allow and that the command's own process tree did not bind.
   Under a pattern list, MKUltra matches against the resolved path after expanding `..` components and symbolic links.
-  The report shows that path as `resolved` when it differs from the requested path;
-  paths that cannot be resolved (such as missing ones) are also refused.
+  The report shows that path as `resolved` when it differs from the requested path; paths that cannot be resolved
+  (such as missing ones) are also refused.
   `mku execute` allows all Unix sockets except resolver services, so it never reports this kind.
 * `encrypted_dns`, `encrypted DNS`: a call to port 853 (DNS over TLS or QUIC), prompting fallback to plain DNS.
 * `no_endpoint`, `no DNS endpoint`: a port-53 call when MKUltra did not have a loopback DNS endpoint available.
@@ -175,8 +175,8 @@ so [`mku why`](@/reference/command-line.md#mku-why) can list them; other soft-re
 ## Text
 
 Text output is designed for human reading.
-It starts with a header, followed by a block for each command, then the task program (if any),
-and finally the task's fetches (if any), separated by blank lines.
+It starts with a header, followed by a block for each command, then the task program (if any), and finally the task's fetches
+(if any), separated by blank lines.
 Nested lines are indented by two spaces per level.
 
 The header has four lines: the format, version, and mode; whether the trace is complete; the totals;
@@ -206,8 +206,9 @@ Each command block starts with `command`, its 1-based index, and its arguments, 
   followed by one line per changed input in the same format as `mku why`:
   its access kinds joined with `+` and padded to the widest entry, two spaces, the path in backticks, `:`,
   the change description and `; last written by` with the writer, plus the explanatory line beneath any self-inflicted input;
-* for a command that queried DNS, `names looked up:` followed by one line per hostname (matching `mku why`): the hostname, `:`,
-  and either its IP addresses, `no address`, or `refused,` with the reason
+* for a command that queried DNS, `names looked up:` followed by one line per hostname
+  (matching `mku why`):
+  the hostname, `:`, and either its IP addresses, `no address`, or `refused,` with the reason
   (`unlisted`, `network=False`, or `not an allowed DNS server`),
   plus `(N lookups)` when queried more than once (for example, `other.example: refused, unlisted (2 lookups)`).
   If more than 1024 distinct hostnames were queried, a final summary line reports the overflow count;
@@ -225,7 +226,8 @@ with embedded single quotes written as `'\''`.
 Hierarchical mode (the default) lists each command's processes beneath its command block,
 nested under their parent process in start order:
 
-* `process` and its number, then `pid` and its process ID (or `no pid` if unknown),
+* `process` and its number, then `pid` and its process ID
+  (or `no pid` if unknown),
   `child of process` and its parent's number when it has a parent, and how it ended
   (`exited with` and the code, `signaled with` and the signal, or `end not seen`).
   A process with neither a process ID nor an exit status—such as the placeholder
@@ -376,9 +378,9 @@ Text output escapes backslashes and control characters in every string—includi
 task names, and connections—so no value can split across lines:
 
 * backslashes are written `\\`, newlines `\n`, tabs `\t`, and carriage returns `\r`;
-* all other control characters (U+0000 through U+001F and U+007F through U+009F)
-  and the line/paragraph separators (U+2028 and U+2029) are written as `\u{...}` using lowercase hexadecimal without leading zeros
-  (for example, `\u{1b}` for ESC and `\u{0}` for U+0000);
+* all other control characters (U+0000 through U+001F and U+007F through U+009F) and the line/paragraph separators
+  (U+2028 and U+2029)
+  are written as `\u{...}` using lowercase hexadecimal without leading zeros (for example, `\u{1b}` for ESC and `\u{0}` for U+0000);
 * all other characters are written verbatim.
 
 Because backslashes themselves are escaped, the encoding is unambiguous and never causes two distinct strings to render identically.
@@ -452,8 +454,8 @@ Every field listed below is always present in the modes that include it (set to 
 
 * an `outcome` object includes `code`, `signal`, or `error` depending on its `kind`;
 * a process's `exit` object includes `code` or `signal` depending on its `kind`;
-* a connection object includes `address`, `protocol`, and `hosts` (for `ip`), `path` and optional `resolved` (for `unix`),
-  or `name` (for `abstract`) depending on its `kind`.
+* a connection object includes `address`, `protocol`, and `hosts` (for `ip`), `path` and optional `resolved` (for `unix`), or `name`
+  (for `abstract`) depending on its `kind`.
 
 An observation's `access` object contains only the access kinds observed for that path.
 Some fields appear only in hierarchical mode or only in compact mode, as noted in each entry below.
@@ -1093,8 +1095,8 @@ Hierarchical reports only.
 ### `commands[].changed_inputs`
 
 Array of changed inputs that triggered the command under `mku run`, in reason order.
-Empty for cached commands, commands that ran without a changed input (such as a new command),
-and always empty under `mku execute` (which does not use a cache).
+Empty for cached commands, commands that ran without a changed input (such as a new command), and always empty under `mku execute`
+(which does not use a cache).
 Each element uses the same data model as `mku why` explanations.
 Both modes.
 
@@ -1165,8 +1167,8 @@ Both modes.
 
 ### `commands[].changed_inputs[].retyped`
 
-Array of strings: directory entries whose file type changed, or extended attributes whose value changed,
-sorted by name (same format as `added`).
+Array of strings: directory entries whose file type changed, or extended attributes whose value changed, sorted by name
+(same format as `added`).
 Both modes.
 
 ### `commands[].changed_inputs[].writer`
@@ -1199,8 +1201,8 @@ Both modes.
 
 ### `commands[].lookups[].addresses`
 
-Array of strings: IP addresses returned for the hostname (for example, `140.82.112.3`), deduplicated and sorted,
-whether answered by MKUltra's own resolvers or forwarded.
+Array of strings: IP addresses returned for the hostname
+(for example, `140.82.112.3`), deduplicated and sorted, whether answered by MKUltra's own resolvers or forwarded.
 Empty for refused lookups or names with no address.
 Both modes.
 
@@ -1225,8 +1227,8 @@ Both modes.
 
 ### `commands[].refusals`
 
-Array of soft-refused calls made by the command (see [Soft refusals](#soft-refusals)), deduplicated and sorted by kind,
-then by target.
+Array of soft-refused calls made by the command
+(see [Soft refusals](#soft-refusals)), deduplicated and sorted by kind, then by target.
 Empty for cached commands.
 Both modes.
 
@@ -1238,8 +1240,8 @@ Both modes.
 
 ### `commands[].refusals[].target`
 
-String: call target—an IP address and port (such as `192.0.2.1:853` or `[::1]:53`), a Unix socket path as given by the command,
-or an abstract Unix socket name.
+String: call target—an IP address and port
+(such as `192.0.2.1:853` or `[::1]:53`), a Unix socket path as given by the command, or an abstract Unix socket name.
 Both modes.
 
 ### `commands[].refusals[].resolved`
@@ -1268,8 +1270,8 @@ Hierarchical reports only.
 
 ### `commands[].processes[].parent`
 
-Number or `null`: `id` of the parent process within the command's tree,
-or `null` if it has no parent in the tree (such as the command's first process).
+Number or `null`: `id` of the parent process within the command's tree, or `null` if it has no parent in the tree
+(such as the command's first process).
 Hierarchical reports only.
 
 ### `commands[].processes[].exit`
@@ -1509,8 +1511,8 @@ String describing how MKUltra resolved the fetch (both modes):
 * `at_commit`: loaded a relative module at the parent remote module's cached commit without contacting upstream.
 * `immutable`: source is immutable and already cached, so upstream is never checked.
 * `offline`: running offline, so the cached copy or on-disk files were used without checking upstream.
-* `reused_after_failure`: upstream check failed without a response
-  and `on_failure` fell back to the cached copy (`error` gives the error message).
+* `reused_after_failure`: upstream check failed without a response and `on_failure` fell back to the cached copy
+  (`error` gives the error message).
 
 ### `fetches[].old_revision`
 
@@ -1555,8 +1557,8 @@ Both modes.
 
 ### `observations`
 
-Array of every distinct path across the report (including task program accesses), sorted by path,
-with all access kinds and outcomes observed anywhere in the report.
+Array of every distinct path across the report
+(including task program accesses), sorted by path, with all access kinds and outcomes observed anywhere in the report.
 Compact reports only.
 
 ### `observations[].path`
@@ -1623,8 +1625,8 @@ Compact reports only.
 
 ### `connections[].hosts`
 
-Array of strings: hostnames looked up by the command that made this connection and resolving to its address,
-deduplicated and sorted (same as program connections).
+Array of strings: hostnames looked up by the command that made this connection and resolving to its address, deduplicated and sorted
+(same as program connections).
 Present only when `kind` is `ip`.
 Compact reports only.
 

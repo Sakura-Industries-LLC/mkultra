@@ -13,8 +13,10 @@ see the [mkultra.md format](@/reference/mkultra-md.md) and [the mkultra.md guide
 Task programs are written in Starlark, a small dialect of Python.
 For the core language—its types, statements, operators,
 and standard built-ins—see the [Starlark language specification][starlark-spec].
-MKUltra evaluates programs with the `starlark` crate (version 0.14.2) in its [extended dialect][starlark-dialect],
-which adds top-level `if` and `for` statements, keyword-only parameters after `*`, and type annotations.
+MKUltra evaluates programs with the `starlark` crate
+(version 0.14.2)
+in its [extended dialect][starlark-dialect], which adds top-level `if` and `for` statements, keyword-only parameters after `*`,
+and type annotations.
 
 A *task program* consists of the task block's source plus every module it loads.
 MKUltra pads the block with leading blank lines before parsing so Starlark error line numbers match `mkultra.md`.
@@ -115,8 +117,8 @@ Each call proceeds through six stages:
       MKUltra soft-refuses (`ECONNREFUSED`) any Unix socket connection not permitted by `sockets`
       and not bound by the command itself; the command continues running.
     * On later passes of the same build, `untraced` steps, `always` steps,
-      and steps in `cache=never` tasks reuse their earlier result from
-      that build instead of re-running (`mku run` only runs a single pass).
+      and steps in `cache=never` tasks reuse their earlier result from that build instead of re-running
+      (`mku run` only runs a single pass).
       Uncached results are also reused within the same build as long as no path they touched has changed.
       Reused results return with `cached = True`, and a command that failed to start fails again with the same error.
 6. **Store and return**: MKUltra stores the step record under the step key and returns the result.
@@ -172,8 +174,8 @@ You can reuse the same list multiple times: with `opt = ["-v"]`, `run("tool", op
 Only strings, lists, and tuples are accepted; MKUltra never coerces other types to strings.
 Passing any other value (such as an `int`, `bool`, `None`, `dict`, `range`, or `run_result`) fails the task with an error naming the
 1-based positional argument, its index path, and its Starlark `type()`: for example,
-`run(): argument 3 is of type int, not a string, list or tuple` for `run("head", "-n", 5)`,
-or `run(): argument 2 at [1][0] is of type NoneType, not a string, list or tuple` for `run("p", ["a", [None]])`.
+`run(): argument 3 is of type int, not a string, list or tuple` for `run("head", "-n", 5)`, or
+`run(): argument 2 at [1][0] is of type NoneType, not a string, list or tuple` for `run("p", ["a", [None]])`.
 Use `str()` to convert numbers explicitly (e.g., `str(5)`).
 
 A self-referential list or tuple fails the task where the cycle is encountered: for `a = ["x"]`, `a.append(a)`, and `run("p", a)`,
@@ -270,8 +272,8 @@ Controls whether command output is streamed live under `mku run`.
 * **Type and default**: `bool`, default `False`.
 * **Behavior**: `mku build` never streams command output live, regardless of `stream`;
   it shows captured output only under `--verbose` (after the step completes) or in a failing task's output block.
-  `mku run` always streams output live as if `stream = True`—writing stderr to MKUltra's stderr,
-  and stdout (or merged output) to MKUltra's stdout—and replays cached output on a cache hit.
+  `mku run` always streams output live as if `stream = True`—writing stderr to MKUltra's stderr, and stdout
+  (or merged output) to MKUltra's stdout—and replays cached output on a cache hit.
   Output is still captured and returned on `run_result` in all cases.
   Standard input remains `/dev/null` or `stdin`;
   use [`interactive`](@/reference/starlark.md#interactive) to connect the command to the terminal.
@@ -308,8 +310,8 @@ Every command in a task marked `interactive` runs untraced and uncached
 (as if `untraced=True` and `always=True`):
 MKUltra skips cache checks, never reuses prior records
 (even for identical commands earlier in the same run), and always sets `cached` to `False`.
-Commands in an interactive task without `interactive=True` still receive `/dev/null` (or `stdin`) instead of the terminal
-and capture output normally.
+Commands in an interactive task without `interactive=True` still receive `/dev/null`
+(or `stdin`) instead of the terminal and capture output normally.
 Because they are untraced, their network calls are not filtered and they do not need `network=True`.
 See [Interactive tasks](@/guide/run.md#interactive-tasks) for a worked example
 and [the `mku run` reference](@/reference/command-line.md#interactive-tasks) for terminal checks and signal handling.
@@ -335,8 +337,8 @@ if every command had `always = True`.
 
 ### `untraced`
 
-Runs a command without `ptrace` or seccomp-BPF—intended for commands
-that must use `ptrace` themselves (such as MKUltra's own tracer tests), since Linux allows only one `ptrace` tracer per process.
+Runs a command without `ptrace` or seccomp-BPF—intended for commands that must use `ptrace` themselves
+(such as MKUltra's own tracer tests), since Linux allows only one `ptrace` tracer per process.
 
 * **Type and default**: `bool`, default `False`.
 * **Behavior**: when `True`, disables `ptrace` and MKUltra's seccomp filter and runs the command once per build.
@@ -386,14 +388,16 @@ MKUltra denies network access by default.
 
 * **With `False`**: MKUltra checks every IPv4 and IPv6 network call
   (`connect`, plus `sendto`, `sendmsg`, and `sendmmsg` with a destination address).
-  Port-53 DNS lookups receive `REFUSED` and are recorded rather than killing the command (see [DNS lookups](#dns-lookups));
+  Port-53 DNS lookups receive `REFUSED` and are recorded rather than killing the command
+  (see [DNS lookups](#dns-lookups));
   only fail-closed checks and the [limits of the checks](#limits-of-the-checks) can deny a port-53 call.
   The first other network call is denied with `EACCES`:
   MKUltra kills the command's process tree immediately and stops the build with a failure block naming the step, command, program,
   protocol, address, port, and network rules (see [failures](@/reference/command-line.md#failures)).
   Denied runs are never cached.
   Loopback destinations (`127.0.0.1`, `::1`) are denied like any other IP.
-  MKUltra also fails closed—killing the process tree and stopping the build—on non-native syscalls (`int 0x80` or x32),
+  MKUltra also fails closed—killing the process tree and stopping the build—on non-native syscalls
+  (`int 0x80` or x32),
   sends to `AF_UNSPEC`, or any traced call whose destination or thread registers cannot be read
   (see [denials](@/reference/execute-report.md#denials)).
 * **With a list**: the command may only reach destinations permitted by its rules (see [allow-lists](#allow-lists)).
@@ -466,8 +470,8 @@ Each rule has the form `[PROTO:]HOST[:PORT]`:
     * unknown protocols (such as `HTTP:example.com`);
     * wildcards (such as `*.example.com`) or hosts that are neither an IP address nor a valid hostname;
     * port `0` or non-numeric / out-of-range ports (above `65535`);
-    * unbracketed IPv6 addresses or blocks with a port (such as `2001:db8:::22`),
-      non-IPv6 text in brackets (such as `[1.2.3.4]:22`), missing closing brackets, or trailing text after `]`;
+    * unbracketed IPv6 addresses or blocks with a port (such as `2001:db8:::22`), non-IPv6 text in brackets
+      (such as `[1.2.3.4]:22`), missing closing brackets, or trailing text after `]`;
     * CIDR prefixes on hostnames, prefixes outside `0`–`32` (IPv4) or `0`–`128` (IPv6), blocks with host bits set
       (such as `140.82.112.1/20`, whose error suggests `140.82.112.0/20`),
       and IPv4-mapped IPv6 blocks (such as `::ffff:0:0/96`, whose error suggests the equivalent IPv4 block).
@@ -478,8 +482,8 @@ Each rule has the form `[PROTO:]HOST[:PORT]`:
   Similarly, a rule like `localhost:abc` (all-letter prefix before a valid destination) is reported
   as an unknown protocol (`localhost`); use a numeric port such as `localhost:8080`.
 
-* **DNS**: MKUltra answers every DNS query from the command itself (see [DNS lookups](#dns-lookups));
-  a rule list does not grant direct access to port 53 on any server.
+* **DNS**: MKUltra answers every DNS query from the command itself
+  (see [DNS lookups](#dns-lookups)); a rule list does not grant direct access to port 53 on any server.
     * `A` and `AAAA` queries for hostnames in the step's rules are answered from MKUltra's name cache regardless of
       which server the command queried, and the returned addresses are added to the step's live allow-list
       (with that rule's protocol and port) before the reply reaches the command.
@@ -488,19 +492,18 @@ Each rule has the form `[PROTO:]HOST[:PORT]`:
     * Other record types (`TXT`, `MX`, `SRV`, etc.) for allowed hostnames are forwarded without adding addresses:
       to the server the command queried if it is an allowed DNS server, otherwise to the first nameserver in `/etc/resolv.conf` only
       (no failover to other nameservers; returns `SERVFAIL` if it does not respond within 5 seconds).
-    * Queries for any other hostname receive `REFUSED` and are recorded (like probing a missing file);
-      the command continues and the build does not stop.
+    * Queries for any other hostname receive `REFUSED` and are recorded
+      (like probing a missing file); the command continues and the build does not stop.
     * Allowed DNS servers are the nameservers in `/etc/resolv.conf`,
       servers from [`--dns-server`](@/reference/command-line.md#dns-server) and `MKULTRA_DNS_SERVERS`,
       and addresses explicitly allowed on port 53 for the query's protocol (such as `UDP:8.8.8.8:53`).
     * With an empty list (`network = []`), every DNS lookup receives `REFUSED`.
     * No rule can open port 853 (DNS over TLS or QUIC): MKUltra soft-refuses it in every mode.
 
-* **glibc address probing**: `getaddrinfo` sorts resolved addresses by calling UDP `connect` on each (often to port 0),
-  which sends no packets.
-  MKUltra allows UDP `connect` to port 0 for any address,
-  and UDP `connect` to another port whenever any rule (of any protocol) allows that address (by hostname, IP, or CIDR block)
-  and port.
+* **glibc address probing**: `getaddrinfo` sorts resolved addresses by calling UDP `connect` on each
+  (often to port 0), which sends no packets.
+  MKUltra allows UDP `connect` to port 0 for any address, and UDP `connect` to another port whenever any rule
+  (of any protocol) allows that address (by hostname, IP, or CIDR block) and port.
   To ensure probe sockets can never send traffic, MKUltra permanently shuts down writing on the socket before `connect` runs;
   it remains unable to send even after a later `connect` to a rule-permitted destination.
   If MKUltra cannot shut it down, the call is denied as a socket not inspected.
@@ -535,7 +538,8 @@ The cache only avoids redundant lookups; it never grants access to steps whose r
 * If a hostname has no unexpired addresses and its latest lookup failed,
   it stays unresolved for the rest of the invocation without retrying.
 * A step's allow-list updates live while the command runs:
-  addresses returned by MKUltra for the command's DNS queries for rule hostnames (and their `CNAME` aliases),
+  addresses returned by MKUltra for the command's DNS queries for rule hostnames
+  (and their `CNAME` aliases),
   along with any new addresses entering the name cache, are added to the allow-list and remain valid until the command finishes.
   The pre-warmed name cache still covers names that bypass plain DNS—such as `/etc/hosts`,
   [`gethostname()`](#gethostname) via `nss-myhostname`, mDNS, and DNS-over-HTTPS-only clients.
@@ -562,9 +566,8 @@ Untraced commands are not intercepted.
   (a nameserver in `/etc/resolv.conf`, [`--dns-server`](@/reference/command-line.md#dns-server), or `MKULTRA_DNS_SERVERS`),
   so tools like `dig @server` keep their expected view while MKUltra records the answers.
   Queries to any other server receive `REFUSED`.
-* **Encrypted DNS**: in every mode (including `True`),
-  TCP and UDP calls to port 853 (DNS over TLS or QUIC) are soft-refused with `ECONNREFUSED` without killing the command,
-  prompting fallback to plain DNS.
+* **Encrypted DNS**: in every mode (including `True`), TCP and UDP calls to port 853
+  (DNS over TLS or QUIC) are soft-refused with `ECONNREFUSED` without killing the command, prompting fallback to plain DNS.
   DNS over HTTPS (port 443) is indistinguishable from regular HTTPS; its queries are not intercepted,
   so allow-list rules rely on MKUltra's pre-warmed name cache.
 * **Resolver services**: builds do not special-case `systemd-resolved` (`/run/systemd/resolve/io.systemd.Resolve`) or `nscd`
@@ -578,8 +581,9 @@ Untraced commands are not intercepted.
   allowing the resolver to try its next server.
 * **Reporting**: soft refusals appear in observation reports and under `--verbose`
   (see [soft refusals](@/reference/execute-report.md#soft-refusals)).
-  DNS soft refusals are never persisted, whereas refused Unix sockets (including resolver sockets) are saved in the step record
-  and listed by [`mku why`](@/reference/command-line.md#mku-why) (see [`sockets`](#sockets)).
+  DNS soft refusals are never persisted, whereas refused Unix sockets
+  (including resolver sockets)
+  are saved in the step record and listed by [`mku why`](@/reference/command-line.md#mku-why) (see [`sockets`](#sockets)).
   Each queried hostname is recorded once with its query count and either its returned addresses or `REFUSED` reason
   (up to 1024 distinct names per command; see [names looked up](@/reference/execute-report.md#names-looked-up)).
   Connections and denials annotate IPs with matching hostnames, such as `connect to TCP 140.82.112.3:443 (github.com)`.
@@ -640,8 +644,8 @@ MKUltra soft-refuses them by default.
 | A list of patterns | Only sockets matching a pattern, plus its own sockets. | Every call, against the patterns. |
 | `True` | Any Unix socket. | None; MKUltra records connections. |
 
-* **Behavior**: MKUltra checks every `connect`, `sendto`, `sendmsg`,
-  and `sendmmsg` targeting a Unix socket (by filesystem path or abstract name) in every [`network`](#network) mode.
+* **Behavior**: MKUltra checks every `connect`, `sendto`, `sendmsg`, and `sendmmsg` targeting a Unix socket
+  (by filesystem path or abstract name) in every [`network`](#network) mode.
   Because `network` covers IPv4 and IPv6 only, `network = True` does not permit Unix sockets.
   Under `False` or a pattern list, any connection to a socket that is neither allowed nor owned by the command is soft-refused:
   the syscall returns `ECONNREFUSED`, the command is not killed, the build does not stop, and no denial occurs.
@@ -680,8 +684,8 @@ MKUltra soft-refuses them by default.
     * Invalid patterns (empty strings, relative paths, bare `@`, or malformed globs such as an unclosed `[`) fail `run()` with a
       Starlark error quoting the pattern.
 * **Command's own sockets**: sockets bound by any process in the command's process tree are always allowed in every mode—by path
-  while that path still refers to the same socket file (same device and inode),
-  or by abstract name within the same network namespace.
+  while that path still refers to the same socket file
+  (same device and inode), or by abstract name within the same network namespace.
   A path rebound by another process (new inode) or bound by another step or external process is not considered the command's own.
   `bind` and `listen` are never refused.
 * **Untraced commands**: commands with [`untraced = True`](@/reference/starlark.md#untraced)
@@ -704,8 +708,8 @@ MKUltra soft-refuses them by default.
       a socket hard-linked or renamed over the path between `bind` and MKUltra's inspection
       (or a relative `bind` racing with `chdir`)
       can be recorded as owned; inode numbers can be reused after a socket is closed and unlinked;
-      an abstract name stays owned for the rest of the run even after its socket closes;
-      and auto-bound sockets (empty `bind` name) or inherited already-bound sockets are not treated as owned.
+      an abstract name stays owned for the rest of the run even after its socket closes; and auto-bound sockets
+      (empty `bind` name) or inherited already-bound sockets are not treated as owned.
 
 ```starlark
 run("git", "push", "origin", "main", network=["TCP:140.82.112.0/20:22"], sockets=["/run/user/*/ssh-agent.socket"], expect=[0])
@@ -755,10 +759,10 @@ Paths under `/proc` or `/sys` (or symlinks resolving into them) whose contents s
 
 * **Type and default**: a list or tuple of pattern strings, empty by default,
   using the same syntax as [`ignore`](@/reference/starlark.md#ignore).
-* **Behavior**: MKUltra records accesses to `/proc` and `/sys` (unless excluded by `ignore`),
-  but skips comparing them during cache checks because virtual kernel files change on every read.
-  The same applies to symlinks leading into `/proc` or `/sys` (such as `/dev/stdin` or `/dev/fd/3`):
-  the symlink targets along the chain are compared, but the final target is not.
+* **Behavior**: MKUltra records accesses to `/proc` and `/sys`
+  (unless excluded by `ignore`), but skips comparing them during cache checks because virtual kernel files change on every read.
+  The same applies to symlinks leading into `/proc` or `/sys`
+  (such as `/dev/stdin` or `/dev/fd/3`): the symlink targets along the chain are compared, but the final target is not.
   When a touched path matches a `track` pattern,
   MKUltra records its state—re-reading and hashing regular files—and re-reads and compares it during cache checks
   so changes trigger a re-run.
@@ -782,11 +786,11 @@ Controls whether timestamp changes alone invalidate a cached step.
 * **Type and default**: `bool`, default `False`.
 * **Behavior**: by default, a regular file the step read or executed is unchanged as long as its content hash matches,
   even if its mtime or ctime changed, and directory timestamps are ignored.
-  With `timestamps = True`, a changed mtime or ctime on a regular file (read or executed)
-  or on a directory (read, listed, or probed) invalidates the cache even when content is unchanged.
-  A regular file that was only probed or written has no content hash,
-  so all of its metadata (including timestamps) is always compared regardless of `timestamps`;
-  a directory that was only written is never compared by timestamps.
+  With `timestamps = True`, a changed mtime or ctime on a regular file (read or executed) or on a directory
+  (read, listed, or probed) invalidates the cache even when content is unchanged.
+  A regular file that was only probed or written has no content hash, so all of its metadata
+  (including timestamps)
+  is always compared regardless of `timestamps`; a directory that was only written is never compared by timestamps.
   Use `timestamps = True` for archive tools like `tar` or `zip` that embed file timestamps in their output.
   Access times (`atime`) and symlink timestamps are never compared.
 * **Step key**: included.
@@ -799,8 +803,9 @@ Machine state categories to include as cache inputs for this step.
 
 * **Type and default**: a list or tuple of category names, empty by default.
 * **Behavior**: MKUltra records the full machine state when a command starts.
-  Any category listed in `machine` is compared against the recorded state (for the step's working directory) during cache checks;
-  if any value differs, the step re-runs and the explanation shows the old and new values.
+  Any category listed in `machine` is compared against the recorded state
+  (for the step's working directory)
+  during cache checks; if any value differs, the step re-runs and the explanation shows the old and new values.
   A step key's machine state is checked at most once per build
   (and not after the step has already run in that build), so a continuously changing category triggers at most one run per build.
 * **Categories**:
@@ -832,8 +837,8 @@ Exit codes considered acceptable; any other exit status fails the task.
   An empty list (`expect=[]`) rejects every exit status.
   This check also runs on cache hits, so a cached failure fails again.
 * **Failure output**: when `expect` fails a task in a build,
-  the task line shows `FAIL` and the failure block at the end shows the command, working directory,
-  exit status (and accepted codes), captured output, and Starlark traceback:
+  the task line shows `FAIL` and the failure block at the end shows the command, working directory, exit status
+  (and accepted codes), captured output, and Starlark traceback:
 
 ```text
 ━━ FAIL Expect  mkultra.md:33  step 1 ━━
@@ -876,16 +881,16 @@ Documents why a step invokes a shell with an inline script (such as `run("sh", "
       Provide it only when the step cannot be expressed as plain commands chained via files or `stdin`,
       or when doing so would be clearly worse
       (see [Prefer steps to inline shell scripts](@/guide/recommended-usage.md#prefer-steps-to-inline-shell-scripts)).
-    * On calls that are not inline shell scripts, `inline_shell_reason` is accepted and ignored (not stored or listed),
-      allowing helper functions to pass it through.
+    * On calls that are not inline shell scripts, `inline_shell_reason` is accepted and ignored
+      (not stored or listed), allowing helper functions to pass it through.
     * [`mku why`](@/reference/command-line.md#mku-why) displays the reason under the step's command,
       `mku build --verbose` and `mku run --verbose` print it when the step runs,
       and [`mku why --inline-shell-reasons`](@/reference/command-line.md#inline-shell-reasons) lists every step with a reason
       for review.
     * MKUltra inspects the expanded arguments and `stdin` of every `run()` call
       (including `interactive` and `untraced` calls) before lookup or execution.
-      It recognizes `sh`, `bash`, `dash`, `zsh`, `ksh`, `mksh`, `ash`, and `fish` (at any path),
-      plus `busybox sh` and `busybox ash`, even after a leading `env` with options and `NAME=value` assignments.
+      It recognizes `sh`, `bash`, `dash`, `zsh`, `ksh`, `mksh`, `ash`, and `fish`
+      (at any path), plus `busybox sh` and `busybox ash`, even after a leading `env` with options and `NAME=value` assignments.
       A script is considered inline when passed via `-c`
       (alone or bundled like `-ec`; for `fish`, also `--command`, `-C`, and `--init-command`),
       or when `stdin` is text or bytes and the shell receives `-s` or no script file operand.
@@ -927,8 +932,8 @@ Documents why a step invokes a shell with an inline script (such as `run("sh", "
 The following errors fail the task at the `run()` call with a Starlark traceback:
 
 * calling `run()` outside a task (at module load time);
-* invalid positional arguments
-  (wrong type, cyclic list/tuple, or expanding past 1,000,000 values; see [`argv`](@/reference/starlark.md#argv));
+* invalid positional arguments (wrong type, cyclic list/tuple, or expanding past 1,000,000 values;
+  see [`argv`](@/reference/starlark.md#argv));
 * missing program name, invalid `capture` mode, or unknown `machine` category;
 * invoking an inline shell script without [`inline_shell_reason`](@/reference/starlark.md#inline-shell-reason)
   or with a reason shorter than 20 characters;
@@ -1121,8 +1126,8 @@ run("go", "build", "./...", env={"GOFLAGS": None}, expect=[0])
 `env.load_file(path, defaults = {}, required = True)` reads a dotenv file, fills in `defaults` for variables not set by the file,
 merges the result into the task environment, and returns it.
 
-* **Parameters**: `path` (`str` or [`file`](#the-file-type), positional, relative to the task directory unless absolute);
-  `defaults` (`dict[str, str]`, default `{}`); `required` (`bool`, default `True`).
+* **Parameters**: `path` (`str` or [`file`](#the-file-type), positional, relative to the task directory unless absolute); `defaults`
+  (`dict[str, str]`, default `{}`); `required` (`bool`, default `True`).
 * **Returns**: a `dict` of the variables added (`defaults` overridden by the file's entries).
 * **Precedence**: file entries override `defaults`, and both override existing task environment variables.
   When `required = False` and the file is missing, only `defaults` are applied.
@@ -1235,13 +1240,14 @@ Reads and writes files and inspects the file system.
   ([never a dependency](@/reference/mkultra-json.md#never-a-dependency)).
 * **Writes and change detection**:
     * MKUltra writes a file only when its content actually differs, preserving timestamps on unchanged files.
-    * A write that changes a file marks the task as that file's last writer (for task ordering in later builds)
-      and triggers another confirming pass in `mku build` (`mku run` only runs one pass).
+    * A write that changes a file marks the task as that file's last writer
+      (for task ordering in later builds) and triggers another confirming pass in `mku build` (`mku run` only runs one pass).
     * Writing, creating, or removing the run directory's `.mkultra.json` via any `fs` function
       or `fetch()` fails the task immediately without writing anything, because MKUltra owns that file
       ([never a dependency](@/reference/mkultra-json.md#never-a-dependency)).
-    * Writing to a character or block device (such as `/dev/null` or `/dev/tty`) is recorded as a `write`,
-      but does not update last-writer attribution or trigger another pass.
+    * Writing to a character or block device
+      (such as `/dev/null` or `/dev/tty`)
+      is recorded as a `write`, but does not update last-writer attribution or trigger another pass.
 * **Encoding**: text is UTF-8; invalid UTF-8 bytes are replaced with U+FFFD.
 * **Module load time**: every `fs` function works while loading a module.
 
@@ -1284,8 +1290,8 @@ Reads and writes files and inspects the file system.
 
 `fs.write_json(path, value, indent = 2)` writes `value` as deterministic JSON, unless the file already contains that exact text.
 
-* **Parameters**: `path` (`str` or [`file`](#the-file-type), positional), `value` (positional),
-  and `indent` (`int >= 0`, default `2`).
+* **Parameters**: `path` (`str` or [`file`](#the-file-type), positional), `value` (positional), and `indent`
+  (`int >= 0`, default `2`).
 * **Returns**: `None`.
 * **Deterministic formatting**: object keys sorted by UTF-8 bytes,
   one element/member per line indented by `indent` spaces per level, `": "` between key and value,
@@ -1294,8 +1300,9 @@ Reads and writes files and inspects the file system.
 * **`run_result` values**: serialized as an object of their non-bytes attributes, which marks the result as checked.
 * **Tracks**: `write` on the file (even when unchanged) and `write` on each parent directory created.
 * **Side effects**: same as `fs.write()`.
-* **Errors**: non-JSON-serializable value (such as a function), negative `indent`, non-writable path,
-  or targeting the run directory's `.mkultra.json`
+* **Errors**: non-JSON-serializable value
+  (such as a function),
+  negative `indent`, non-writable path, or targeting the run directory's `.mkultra.json`
   (even when content matches; see [never a dependency](@/reference/mkultra-json.md#never-a-dependency)).
 
 ```starlark
@@ -1448,8 +1455,8 @@ The task's matched Markdown heading above the block
 
 ### `task.tags`
 
-Canonical lowercase build tags on the block (`tags=[...]`) as a list of strings,
-in written order without duplicates (empty if `tags=` is omitted).
+Canonical lowercase build tags on the block (`tags=[...]`) as a list of strings, in written order without duplicates
+(empty if `tags=` is omitted).
 
 ### `task.selected`
 
@@ -1532,7 +1539,8 @@ Prints immediately to stderr for debugging task scripts.
 * **Behavior**: with `debug=True`, each line writes immediately to MKUltra's stderr without buffering—in both `mku build`
   and `mku run`, on every pass, with or without `--verbose`, whether interactive or piped.
   It is never repeated under `--verbose` or in failure blocks, and never written to stdout.
-  Each line is formatted as `<task>  <file>:<line>  pass N: <text>`: the task identifier (name, heading, or `mkultra.md:line`),
+  Each line is formatted as `<task>  <file>:<line>  pass N: <text>`: the task identifier
+  (name, heading, or `mkultra.md:line`),
   the call site path (relative to the current directory) and line number, and the pass number (`pass 1` under `mku run`).
 * **Step key**: excluded and never stored.
   Like any source edit, adding or changing a `print()` call in the task file changes the task program's hash.
@@ -1572,8 +1580,8 @@ run("curl", "https://" + gethostname() + "/health", network=[gethostname()], exp
 * **Parameters**: any number of positional values, joined with spaces into the error message
   (strings verbatim, other values via `repr()`).
 * **Behavior**: aborts the task immediately.
-  In a build, the task line shows `FAIL`, and the failure block at the end shows the message, call site,
-  and Starlark traceback (without a `command:` line):
+  In a build, the task line shows `FAIL`, and the failure block at the end shows the message, call site, and Starlark traceback
+  (without a `command:` line):
 
 ```text
 ━━ FAIL Fail  mkultra.md:27 ━━
@@ -1610,8 +1618,10 @@ Targets starting with `<scheme>://` load a remote module fetched by MKUltra; all
   (and therefore every step key in the task).
   Editing a module or changing its path/URL changes step keys for every task that loads it,
   re-running their commands unless a valid cache record already exists for the new key (for example, from an earlier version).
-  File accesses made by a module's top-level code (`fs`, `env.read()`) are recorded against the loading task,
-  excluding the run directory's `.mkultra.json` ([never a dependency](@/reference/mkultra-json.md#never-a-dependency)).
+  File accesses made by a module's top-level code
+  (`fs`, `env.read()`)
+  are recorded against the loading task, excluding the run directory's `.mkultra.json`
+  ([never a dependency](@/reference/mkultra-json.md#never-a-dependency)).
 * **Side effects**: any side effects of the module's top-level code (such as `fs.write()` or `print()`).
 * **Errors**: unreadable or unreachable module, syntax error, load cycle, missing exported symbol,
   or a runtime error in top-level code (such as calling `run()`).
@@ -1636,9 +1646,8 @@ Any target that does not start with `<scheme>://` is a local file path.
 
 ### Remote modules
 
-A target starting with `<scheme>://`
-(where `<scheme>` begins with a lowercase letter followed by lowercase letters, digits, `+`, `.`, or `-`)
-is fetched by MKUltra as a remote module:
+A target starting with `<scheme>://` (where `<scheme>` begins with a lowercase letter followed by lowercase letters, digits, `+`,
+`.`, or `-`) is fetched by MKUltra as a remote module:
 
 ```starlark
 load("github://owner/build-lib//rust/common.star?ref=v3#ttl=${LIB_TTL:-0}&on_failure=${LIB_ON_FAILURE:-fail}", "cargo_ignores")
@@ -1652,8 +1661,8 @@ load("git+https://git.example.com/team/build.git//lib/go.star?ref=main", "go_bui
   `https` and `http` URLs always name a single file, even with a trailing `/`.
 * **Canonical URL**: a remote module's identity is its *canonical URL*—the URL without its `#fragment`,
   with scheme and host lowercased, and `git://` normalized to `git+https://`.
-  Credentials are stripped: `git+ssh` preserves its username (which is part of the address) without any password,
-  while all other schemes strip both username and password.
+  Credentials are stripped: `git+ssh` preserves its username
+  (which is part of the address) without any password, while all other schemes strip both username and password.
   The canonical URL keys the module in the cache and enters the task program's hash alongside the module's source;
   the fragment is excluded from both.
 * **Credentials**: supplied in the written URL or via caller environment variables
@@ -1666,8 +1675,8 @@ load("git+https://git.example.com/team/build.git//lib/go.star?ref=main", "go_bui
 
 When MKUltra checks upstream:
 
-* **Once per build**: the first load of a module in a build checks upstream,
-  and every subsequent load in that build (across all tasks and passes) reuses that result.
+* **Once per build**: the first load of a module in a build checks upstream, and every subsequent load in that build
+  (across all tasks and passes) reuses that result.
   A build sees one consistent snapshot of each module,
   and every file loaded from the same repository and `ref` comes from the same commit.
 * **TTL**: with [`ttl`](@/reference/starlark.md#ttl), a module whose last successful check is still fresh is not re-checked.
@@ -1686,8 +1695,8 @@ When MKUltra checks upstream:
       downloading the file only if the blob ID changed.
     * `s3`: requests the object with `If-None-Match` and the stored `ETag`.
       `304 Not Modified` or a matching `ETag` counts as unchanged without re-downloading; anything else re-downloads it.
-* **No-op downloads**: if downloaded content matches the cached copy,
-  MKUltra does not print a notice and the task program's hash (and cached steps) remain unchanged.
+* **No-op downloads**: if downloaded content matches the cached copy, MKUltra does not print a notice and the task program's hash
+  (and cached steps) remain unchanged.
 * **Offline mode**: under [`--offline`](@/reference/command-line.md#offline), upstream is never checked and `ttl` is ignored.
   Cached modules load from the fetch store;
   an uncached module fails the task with a message naming its URL and noting that the build is offline.
@@ -1730,8 +1739,8 @@ Relative `load()` calls inside a remote module resolve against that module's loc
   each reads relative files at its own commit; once both commits are cached,
   subsequent builds within `ttl` make no network requests and emit no notices.
 * **Updating the URL's stored copy**: reading a relative file at the loading module's commit updates the file's own URL entry in the
-  fetch store only if that entry is missing or older than the loading module's check time
-  (inheriting that check time and emitting a change notice if content changed).
+  fetch store only if that entry is missing or older than the loading module's check time (inheriting that check time and emitting a
+  change notice if content changed).
   If the file's own URL was checked at least as recently as the loading module,
   its stored copy and check time are left intact so its own `ttl` continues to apply and no "module changed" notice is printed.
 * **For `https`, `http`, and `s3`**: resolves relative to the URL's path; escaping the path root fails the task.
@@ -1778,8 +1787,8 @@ Fragments are never sent over the network and are excluded from the module's ide
 * **Environment expansion**: option values support shell-style `${VAR}` and `${VAR:-default}`
   (where `default` is used if `VAR` is unset or empty).
   Unbraced `$VAR` is literal text.
-* **Scope**: `${VAR}` reads strictly from the caller environment (the environment MKUltra started with)—never from `.env` files
-  or the task environment.
+* **Scope**: `${VAR}` reads strictly from the caller environment
+  (the environment MKUltra started with)—never from `.env` files or the task environment.
 * **Unset variable fallback**: if `${VAR}` has no `:-default` and `VAR` is unset or empty,
   the option falls back to its built-in default and MKUltra warns once per `load()` statement per build
   (counted under fetch warnings in [warnings](@/reference/command-line.md#warnings) and shown in full with `--verbose`):
@@ -1806,8 +1815,9 @@ changing a fragment via an environment variable does not re-run anything.
   An upstream check that confirms the module is unchanged resets its age.
 * If different tasks in the same build load the same module with different `ttl` values,
   the stricter one triggers the check and its result applies for the rest of the build.
-  Within a single task program, the first `load()` of a URL (in the task block or a module) governs the fetch;
-  later `load()`s of the same URL in that program reuse it regardless of their fragment.
+  Within a single task program, the first `load()` of a URL
+  (in the task block or a module)
+  governs the fetch; later `load()`s of the same URL in that program reuse it regardless of their fragment.
 * `ttl` is configured solely per `load()`—MKUltra has no CLI flag or built-in environment variable for it.
   To make it configurable from outside, write `ttl=${LIB_TTL:-0}` and set `LIB_TTL` in the caller environment.
 
@@ -1981,7 +1991,8 @@ fetch(
 )
 ```
 
-* Uses the same pattern syntax as [`ignore`](@/reference/starlark.md#ignore) (literal path, glob, or `re:<regex>`),
+* Uses the same pattern syntax as [`ignore`](@/reference/starlark.md#ignore)
+  (literal path, glob, or `re:<regex>`),
   anchored at the fetched tree's root and matched against each file's relative path (including for `re:`, e.g. `re:^img/.*\.svg$`).
   `*` and `?` stay within one path component and `**` crosses components, so `*.md` matches only root-level files.
 * Non-matching files are skipped without error and their content is never downloaded.
@@ -2003,8 +2014,8 @@ for trees committed to version control (see [Vendoring](@/reference/starlark.md#
 Tree fetches mirror the upstream directory into `to` so it contains exactly the files matching `match`.
 
 * A missing `to` directory is created; an existing regular file at `to` fails the task.
-* MKUltra computes and validates the entire sync plan before writing
-  or deleting anything on every call (not only when upstream changes).
+* MKUltra computes and validates the entire sync plan before writing or deleting anything on every call
+  (not only when upstream changes).
   Each file is handled according to whether it appears in the mirror's record
   (either the cache's mirror record, or `.mkultra.vendor` for a [vendored](@/reference/starlark.md#vendoring) mirror):
 
@@ -2050,8 +2061,8 @@ Tree fetches mirror the upstream directory into `to` so it contains exactly the 
 * **Symlinks and special files**:
     * Unlike single-file `fetch()`, a symlink
       or non-regular file at a path the mirror writes is replaced directly rather than written through.
-    * Any symlink elsewhere in the mirror directory (including directory symlinks) is treated as an untracked file:
-      the mirror stops on it and never writes or deletes through it.
+    * Any symlink elsewhere in the mirror directory
+      (including directory symlinks) is treated as an untracked file: the mirror stops on it and never writes or deletes through it.
 * **Changing `match` or `ref`**: updates the existing mirror in place—removing files that no longer match, writing new ones,
   and updating the recorded source.
 * **Overlap and conflict rules**:
@@ -2094,7 +2105,8 @@ Instead of storing its record in the local cache, MKUltra writes `.mkultra.vendo
   a file is considered locally edited if its SHA-256 differs from its entry.
   Directories containing listed files are treated as created by `fetch()` and removed when their last file is deleted.
 * **Write behavior**: `.mkultra.vendor` is written after the tree's files and only when its content changes.
-  An unchanged tree preserves all timestamps (including `.mkultra.vendor`),
+  An unchanged tree preserves all timestamps
+  (including `.mkultra.vendor`),
   a moved `ref` with no selected file changes leaves `.mkultra.vendor` untouched,
   and content updates modify only the affected lines.
 * **Reserved filename**: `.mkultra.vendor` at the mirror root is never mirrored, deleted, matched by `match`,

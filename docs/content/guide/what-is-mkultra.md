@@ -44,8 +44,8 @@ verifiable ground truth.
 
 1. **Discover**: Starting in the current directory,
    MKUltra finds every `mkultra.md` file at or below it and parses its named `starlark` blocks and `## Tag:` documentation sections.
-2. **Evaluate**: Each task is a small [Starlark][starlark-spec] program that constructs its environment (starting from empty),
-   calls `run(...)`, reads or writes files with `fs`, and decides what counts as failure.
+2. **Evaluate**: Each task is a small [Starlark][starlark-spec] program that constructs its environment
+   (starting from empty), calls `run(...)`, reads or writes files with `fs`, and decides what counts as failure.
 3. **Check & trace**: Before executing a `run()` command,
    MKUltra checks its recorded dependencies against the file system in parallel.
    If nothing changed, it replays the cached exit status and output.
@@ -65,8 +65,8 @@ verifiable ground truth.
 | `mku cache clean \| reset \| optimize` | Prune stale entries, wipe cached records, or compact the cache. |
 | `mku completions <shell>` | Emit dynamic tab-completion setup for Bash, Zsh, Fish, or Elvish. |
 
-Pass `--help` after a task name (`mku run <name> --help`)
-or build tag (`mku build <tag> --help`) to render its Markdown documentation directly in your terminal.
+Pass `--help` after a task name (`mku run <name> --help`) or build tag
+(`mku build <tag> --help`) to render its Markdown documentation directly in your terminal.
 
 ## Core design principles
 

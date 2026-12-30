@@ -241,8 +241,8 @@ Directory entries or extended attributes that disappeared, sorted by name (same 
 
 ### `input.retyped`
 
-Directory entries whose file type changed, or extended attributes whose value changed,
-sorted by name (same format as `input.added`).
+Directory entries whose file type changed, or extended attributes whose value changed, sorted by name
+(same format as `input.added`).
 
 ### `input.writer`
 

@@ -186,8 +186,9 @@ A run is not cached if:
 * the command was killed by a signal (including Ctrl-C);
 * the tracer reports an incomplete trace (for example, the command called `chroot` or mounted a file system);
 * the command made a system call unknown to the tracer, unless you pass `mku build --cache-unknown-syscalls`;
-* an external process modified a file after the command read or executed it (a race condition)—MKUltra prints a prominent warning
-  and reports each affected file as `changed by something else while the command ran`; or
+* an external process modified a file after the command read or executed it
+  (a race condition)—MKUltra
+  prints a prominent warning and reports each affected file as `changed by something else while the command ran`; or
 * the command failed to start for a reason other than a missing or non-executable program.
 
 Until a touched path changes, later passes in the same build return the same result with `cached` set,
@@ -331,8 +332,8 @@ Mark any command that breaks these assumptions with `always = True`.
   To allow specific destinations, pass an allow-list with [`network = [...]`](@/reference/starlark.md#allow-lists);
   any other destination is still denied the same way.
   Pass `network = True` to allow all traffic without filtering.
-  In both cases, MKUltra records every connection (shown in `mku why`) and caches the step as usual,
-  so add `always = True` if the remote response can change.
+  In both cases, MKUltra records every connection
+  (shown in `mku why`) and caches the step as usual, so add `always = True` if the remote response can change.
   [`untraced`](@/reference/starlark.md#untraced) commands are not subject to network checks.
 * **Unix sockets**: Controlled by [`sockets`](@/reference/starlark.md#sockets), not `network`.
   By default, Unix socket connections are softly refused with `ECONNREFUSED` without killing the command or failing the build,
@@ -421,8 +422,8 @@ under the same [cache identity](#the-cache-identity) as other records:
   and only `mku cache reset --all` removes them.
 * **Mirror destination records**: For non-vendored mirrors, records the files written and directories created.
 
-MKUltra checks each upstream source at most once per build: the first use queries upstream,
-and later uses in the same build (in other tasks or later passes) reuse that result so the entire build sees one consistent version.
+MKUltra checks each upstream source at most once per build: the first use queries upstream, and later uses in the same build
+(in other tasks or later passes) reuse that result so the entire build sees one consistent version.
 Setting a [`ttl`](@/reference/starlark.md#ttl-1) skips upstream checks while the previous check is still fresh,
 and sources pinned to a full commit ID or a `sha256` hash are never checked again once stored.
 MKUltra writes a fetched file into the project only when its content changes,
@@ -457,8 +458,8 @@ discard leftover clones from crashed builds without merging them, and compact th
   It also removes unreferenced fetched content, temporary files in the fetch store,
   and destination records for mirrors whose directories no longer exist, while keeping source records, their referenced content,
   and cached Git repositories.
-* `mku cache reset [path]`: Wipes all entries for tasks under `path` (defaulting to the current directory),
-  including their recorded fetches and mirror destination records.
+* `mku cache reset [path]`: Wipes all entries for tasks under `path`
+  (defaulting to the current directory), including their recorded fetches and mirror destination records.
   Source records, fetched content, and Git repositories are kept because builds share them by URL.
 * `mku cache reset --all`: Wipes the entire cache,
   including the fetch store and all cached Git repositories and `refs/mkultra/` refs.
@@ -489,8 +490,8 @@ and the directories it created.
 If a reset would remove a mirror's record while its files still exist in the project, those files would become untracked.
 MKUltra lists each affected mirror along with any files modified since they were fetched, and asks how to proceed:
 
-* `--remove-mirrors`: Deletes only the mirror's recorded files (including modified ones) and any directories created by the fetch
-  that become empty.
+* `--remove-mirrors`: Deletes only the mirror's recorded files
+  (including modified ones) and any directories created by the fetch that become empty.
   Files not written by a fetch remain untouched, along with their parent directories.
   MKUltra never deletes paths beneath a symbolic link or non-directory.
   If a record contains an invalid mirror path
@@ -516,14 +517,14 @@ MKUltra always explains why a command ran so you never have to guess why a targe
 
 * `mku build` prints a short status for each task and command that ran.
   `--explain` prints the full reasons—including for cached commands—with one path or name per line.
-* `--verbose` also lists cached commands, shows details under each status line (up to 20 entries per list),
-  and prints the values of changed environment variables.
+* `--verbose` also lists cached commands, shows details under each status line
+  (up to 20 entries per list), and prints the values of changed environment variables.
 * `mku why [path]` shows the reasons recorded by the most recent build for tasks under `path`,
   once that build has [merged](#builds-that-share-the-cache) its results.
   It also lists untracked `/proc` and `/sys` accesses, network connections, ignored accesses,
   and unknown system calls for each step.
-  Below each step's result, one line summarizes the step record's lifetime history:
-  how many times it was served from cache (and when last), and how many times it ran (when last, and how long it took).
+  Below each step's result, one line summarizes the step record's lifetime history: how many times it was served from cache
+  (and when last), and how many times it ran (when last, and how long it took).
   This line reflects cumulative history rather than the current build's outcome:
   a step that ran in this build can still show `cached; 3 hits` from previous builds,
   while the next line states what happened in this build.

@@ -68,7 +68,8 @@ starlark <name> [tags=[a,b]] [runnable] [interactive] [cache=never] [doc="Headin
 * Tag names use `[A-Za-z0-9_-]+` and match case-insensitively (`CI` and `ci` are the same tag).
 * Duplicate tags on one block are deduplicated.
 * Tasks without `tags=` are never selected by `mku build`.
-* `mku build fix ci` selects every task carrying `fix` or `ci` (each task runs once per pass);
+* `mku build fix ci` selects every task carrying `fix` or `ci`
+  (each task runs once per pass);
   [`task.selected`](@/reference/starlark.md#task-selected) holds the matching canonical lowercase tags.
 * `mku list fix ci` filters the listing by the same tags.
 * Tags are not part of the task program and do not affect step keys.

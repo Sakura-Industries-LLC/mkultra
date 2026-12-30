@@ -97,7 +97,8 @@ github_release(crate_version("mkultra"), network=github(ssh=True), sockets=ssh_a
 * Use hostnames (such as `index.crates.io` or `github.com`):
   MKUltra resolves them before starting the command and intercepts the command's own plain-DNS lookups so rotating CDN
   or GitHub IPs stay aligned with the allow-list.
-* For tools that use DNS over HTTPS exclusively (bypassing port-53 interception),
+* For tools that use DNS over HTTPS exclusively
+  (bypassing port-53 interception),
   allow the service's published CIDR blocks instead—[`stdlib/service/github.star`](@/stdlib/service-github.md) fetches GitHub's
   ranges automatically, and services with static ranges can be listed directly.
 * Commands behind an HTTP or SOCKS proxy connect to the proxy itself, so include a rule for it (such as `TCP:proxy.example:3128`).

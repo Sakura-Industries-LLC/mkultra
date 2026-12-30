@@ -4,16 +4,16 @@ weight = 3
 +++
 
 A `mkultra.md` file is ordinary Markdown whose named `starlark` code blocks define build tasks and runnable commands.
-Every task automatically inherits its Markdown prose as terminal help (`mku run <name> --help`),
-and `## Tag: <name>` sections document your build tags (`mku build <tag> --help`).
+Every task automatically inherits its Markdown prose as terminal help
+(`mku run <name> --help`), and `## Tag: <name>` sections document your build tags (`mku build <tag> --help`).
 
 For the full grammar and error rules, see the [`mkultra.md` reference](@/reference/mkultra-md.md)
 and the [Starlark API reference](@/reference/starlark.md).
 
 ## Discovery
 
-MKUltra starts in the current directory and scans every directory below it
-for files named `mkultra.md` (hidden directories included).
+MKUltra starts in the current directory and scans every directory below it for files named `mkultra.md`
+(hidden directories included).
 Other Markdown files are ignored, and Git ignore rules are not consulted.
 
 * Running `mku build ci` at the repo root builds every `ci` task in the tree.

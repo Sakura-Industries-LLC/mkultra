@@ -299,8 +299,8 @@ Decision: the tracer gets no fast path in version 1.
 
 ## Defect fixed in this phase
 
-A traced `cargo build --offline` was never cached: every following build ran it again,
-because "`/dev/fd/3` changed (content changed)" and "`/dev/fd/5`: link target changed".
+A traced `cargo build --offline` was never cached: every following build ran it again, because "`/dev/fd/3` changed
+(content changed)" and "`/dev/fd/5`: link target changed".
 These quotations are the output of the MKUltra of that phase; MKUltra now begins each changed input with its access kind.
 The command had read and written its inherited descriptors through `/dev/fd`, which is a link to `/proc/self/fd`.
 MKUltra recorded and checked those paths in its own process, so it compared its own descriptors, which differ on every run,
@@ -420,8 +420,8 @@ each installed by `./bootstrap.sh --root`.
 
 The 20 fully cached builds of Step 18 above, median 1,006 ms, are a "before" too.
 The merge of a fully cached build now holds `mkultra.lock` for about 0.4 seconds instead of 1, and small merges did not get slower.
-Larger merge transactions were measured as well, 4,096, 65,536 and 1,048,576 entries,
-with a temporary timing probe built in (medians 1,115, 1,592 and 1,557 ms).
+Larger merge transactions were measured as well, 4,096, 65,536 and 1,048,576 entries, with a temporary timing probe built in
+(medians 1,115, 1,592 and 1,557 ms).
 Against 256 entries with the same probe
 (medians 1,104 and 1,235 ms in two sets of runs),
 4,096 was no faster and the two larger sizes were slower: a large write set costs more to commit than the commits it saves,

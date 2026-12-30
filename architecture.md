@@ -731,8 +731,8 @@ The fields of each type, each list held in one constant in the code that the doc
 
 * `build`: `format` (`mkultra-build`), `version` (1), `targets`.
 * `task`: `task`, `file`, `line`, `pass`, `status`, `ok`, `seconds`, `last_seconds`.
-* `step`: `task`, `file`, `line`, `pass`, `step`, `kind` (`command` or `fetch`), `command`, `status`, `ok`, `seconds`,
-  `last_seconds`.
+* `step`: `task`, `file`, `line`, `pass`, `step`, `kind`
+  (`command` or `fetch`), `command`, `status`, `ok`, `seconds`, `last_seconds`.
 * `input`: `task`, `file`, `line`, `pass`, `step`, `path`, `kind`, `kinds`, `change`, `detail`, `fields`, `added`, `removed`,
   `retyped`, `writer`, `self_inflicted`.
   An `input` record follows the `step` record of a step that ran, one for each changed input of its reasons, in their order.
@@ -879,11 +879,11 @@ result = run(
   A build never shows live output: a step's captured output is shown with `--verbose` and with a failing task's block.
   `stream` is not part of the step key.
 * `interactive = True` gives the command the terminal, under the rules of [Interactive commands](#interactive-commands).
-* The result has `rc` (the exit code, or `None` when a signal killed the process), `signal`, `stdout` and `stderr` (with `split`),
-  `output` (with `merged`), and `cached` (whether the result came from the cache).
+* The result has `rc` (the exit code, or `None` when a signal killed the process), `signal`, `stdout` and `stderr`
+  (with `split`), `output` (with `merged`), and `cached` (whether the result came from the cache).
 * Output is decoded as UTF-8 for the program, with invalid bytes replaced; the cache stores the raw bytes.
-  Since the decision of 2026-12-18, the result also has the raw captured bytes: `stdout_bytes` and `stderr_bytes` (with `split`),
-  or `output_bytes` (with `merged`); they are not in `str()`, equality or the JSON encoding.
+  Since the decision of 2026-12-18, the result also has the raw captured bytes: `stdout_bytes` and `stderr_bytes`
+  (with `split`), or `output_bytes` (with `merged`); they are not in `str()`, equality or the JSON encoding.
 * With `timestamps = True`, a new timestamp of a file or directory that the step used runs it again,
   even when the content is the same, for tools such as `tar` and `zip` that store timestamps.
   See [Cache check](#cache-check).
@@ -1111,8 +1111,8 @@ got = fetch(
 
 ### The standard library
 
-The repository's `stdlib/` directory holds reusable Starlark scripts,
-so that MKUltra itself stays unaware of services (decision record, "Service knowledge").
+The repository's `stdlib/` directory holds reusable Starlark scripts, so that MKUltra itself stays unaware of services
+(decision record, "Service knowledge").
 
 * Each script is built only on MKUltra's generic primitives and the Starlark language; none needs a builtin of its own.
 * `stdlib/service/` holds scripts for services;
@@ -1212,8 +1212,8 @@ and only the binary wires in `mkultra-dns`.
   The filter stops the process only for system calls that touch the file system or that the tracer does not know,
   and lets everything else run at full speed.
   Seccomp alone cannot read path arguments or see results, so `ptrace` reads the path at entry and the result at exit.
-* It follows the whole process tree, including threads, forks and `exec`,
-  and the traced processes are killed if MKUltra dies (`PTRACE_O_EXITKILL`).
+* It follows the whole process tree, including threads, forks and `exec`, and the traced processes are killed
+  if MKUltra dies (`PTRACE_O_EXITKILL`).
 * A command of a build runs in a process group of its own, with pipes or `/dev/null` as its standard streams.
   A terminal's Ctrl-C then reaches only MKUltra, which interrupts the command exactly once.
 * A command that keeps the terminal, as `mku execute` runs it, uses MKUltra's standard input, output and error directly.
@@ -1248,8 +1248,8 @@ and only the binary wires in `mkultra-dns`.
   With `O_NONBLOCK`, the error can also mean that a lease refused a file that the lookup found, so it is recorded as usual.
 * `io_uring_setup` fails with `ENOSYS`, so programs fall back to ordinary system calls,
   because `io_uring` operations would bypass the filter.
-* System calls made through a non-native interface (32-bit `int 0x80` or x32) mark the run as incompletely traced:
-  the result is not cached and MKUltra warns loudly.
+* System calls made through a non-native interface
+  (32-bit `int 0x80` or x32) mark the run as incompletely traced: the result is not cached and MKUltra warns loudly.
   Under `network = False` or a list, a non-native socket call is a denial instead,
   as [Enforcement in the tracer](#enforcement-in-the-tracer) says.
 * Paths are reported as absolute paths with `.` components and repeated separators removed.
@@ -1278,9 +1278,9 @@ Tracked system calls, by x86_64 name:
 * descriptor-based changes: `ftruncate`, `fchmod`, `fchown` and `fallocate`, resolved to the path behind the descriptor
 * sockets: `bind`, `connect`, `sendto`, `sendmsg`, `sendmmsg`, `recvfrom` with a source address, `recvmsg` and `recvmmsg`
 
-Reading or listing extended attributes records the xattr kind,
-also when the call fails because the attribute does not exist (`ENODATA`),
-the buffer is too small (`ERANGE`) or the file system has none (`EOPNOTSUPP`): each of those answers depends on the attributes.
+Reading or listing extended attributes records the xattr kind, also when the call fails
+because the attribute does not exist (`ENODATA`), the buffer is too small (`ERANGE`) or the file system has none (`EOPNOTSUPP`):
+each of those answers depends on the attributes.
 Setting or removing an attribute is a write.
 `file_getattr` and `name_to_handle_at` record a probe, and so do `inotify_add_watch` and `fanotify_mark`, which watch a path.
 `file_setattr` is a write; the file attributes that `file_getattr` returns, such as the immutable flag, are not compared.
@@ -1410,8 +1410,8 @@ and the step record also stores the Unix sockets that the run refused, as an opt
   MKUltra never hashes it.
 * Directory: its mode, owner, and modification and change times.
   When listed, also a hash of its entry names and types in the order the file system returned them,
-  plus the entries themselves when there are not too many (up to 1,000), so explanations can name what appeared or disappeared,
-  or say that only the order changed.
+  plus the entries themselves when there are not too many
+  (up to 1,000), so explanations can name what appeared or disappeared, or say that only the order changed.
   Entry inode numbers are not recorded.
 * Symbolic link: the link target, plus the state of what it points to.
 * A path whose extended attributes were read or listed also records them: their names and a hash of each value,
@@ -1760,9 +1760,9 @@ Correctness:
   that is out of scope.
 * `mku why` reads the canonical database only, so a run's results are visible after its merge.
 
-With `MKULTRA_CACHE_TIMINGS=1`, `mku build` and `mku run` print one line on standard error
-for the clone (its method, files and time) and one for the merge
-(journal entries, applied, skipped and dropped ones, its time, the L0 and total table counts after it,
+With `MKULTRA_CACHE_TIMINGS=1`, `mku build` and `mku run` print one line on standard error for the clone
+(its method, files and time)
+and one for the merge (journal entries, applied, skipped and dropped ones, its time, the L0 and total table counts after it,
 and whether it compacted and how long that took), so the cost of clones can be measured on a busy cache.
 
 ### Step keys
@@ -1836,8 +1836,8 @@ A path whose extended attributes were recorded is compared by them too: an attri
 disappeared or changed is a change.
 Untracked paths under `/proc` and `/sys` are never compared.
 
-Programs cannot set the change time, so a tool
-that restores modification times (`tar`, `rsync -t` or `cp -p`) still trips the metadata check.
+Programs cannot set the change time, so a tool that restores modification times
+(`tar`, `rsync -t` or `cp -p`) still trips the metadata check.
 
 With `run(..., timestamps = True)`, the bytes do not decide alone.
 A different modification or change time of a file or directory that the step read, ran, listed or checked is a change,
@@ -2056,8 +2056,8 @@ If it changes, it changes once and then is used everywhere."
 * A source record, keyed by the canonical URL, holds the source's kind, file or tree, its validator,
   its resolved revision for display, the wall-clock time of its last successful check, and its content.
   For a file, the content is its BLAKE3 hash, SHA-256 hash, size and executable bit.
-  For a tree, it is the list of entries, each with its relative path, upstream ID, optional size,
-  executable bit and kind (file, symbolic link or submodule), and the hashes of the entries whose content is stored.
+  For a tree, it is the list of entries, each with its relative path, upstream ID, optional size, executable bit and kind
+  (file, symbolic link or submodule), and the hashes of the entries whose content is stored.
   An entry's size is known when the upstream listing gives it, as an S3 listing does, or once its content is stored;
   a git listing gives none.
   Only a file's content is stored; the other kinds are kept so that a mirror can name them.
@@ -2542,8 +2542,9 @@ Phase 26 builds default-deny, and phase 27 the allow-lists.
   The matching is pure, in `mkultra-trace`.
 * Under `Deny` and `Allow`, at the entry of a checked call,
   the tracer copies the call's socket with `pidfd_getfd` and reads its protocol with `getsockopt(SO_PROTOCOL)`.
-* If any destination is not allowed, the call is skipped (`orig_rax = -1`, result `EACCES`), the command's tree is killed at once,
-  and a denial names the protocol, the address, the port and the program.
+* If any destination is not allowed, the call is skipped
+  (`orig_rax = -1`, result `EACCES`),
+  the command's tree is killed at once, and a denial names the protocol, the address, the port and the program.
   For `sendmmsg`, one refused destination blocks the whole call.
 * A socket that cannot be inspected is a denial, with a reason that says so.
 * After an allowed `connect` returns, `EINPROGRESS` included,
@@ -2881,9 +2882,9 @@ These are the texts of a change:
   as `uid:gid`, in that order.
 * Any other change of an input whose summary kind is `probe`: `not read, so not hashed:` and the text of that change.
 * Appeared: `looked for and not found, now appeared`.
-* Entries: `entries changed:` and each entry as `` + `name` `` (appeared),
-  `` - `name` `` (disappeared) or `` ~ `name` `` (type changed), joined with `, `, at most 10 of each group and then `and N more`;
-  `entries changed` alone when the names were not kept.
+* Entries: `entries changed:` and each entry as `` + `name` `` (appeared), `` - `name` `` (disappeared) or `` ~ `name` ``
+  (type changed),
+  joined with `, `, at most 10 of each group and then `and N more`; `entries changed` alone when the names were not kept.
   Order: `order of entries changed`.
 * Extended attributes: `extended attributes changed:` and the names in the same `+`, `-` and `~` form;
   `extended attributes changed` alone when no name is known.
@@ -3718,10 +3719,12 @@ Depends on phase 0.
 * Target expressions joined with `+`, and task selection.
 * `mku list`.
 
-Acceptance: fixture trees covering hidden directories, `mkultra.md` files that git ignores (found and used),
-symbolic links to directories, including one that would recurse (skipped with a warning)
-and a `mkultra.md` reachable through two paths (run once), backtick and tilde fences, nested fences, untagged blocks,
-invalid target names, and a stable order.
+Acceptance: fixture trees covering hidden directories, `mkultra.md` files that git ignores
+(found and used),
+symbolic links to directories, including one that would recurse
+(skipped with a warning)
+and a `mkultra.md` reachable through two paths
+(run once), backtick and tilde fences, nested fences, untagged blocks, invalid target names, and a stable order.
 
 ### Phase 4: Starlark runtime
 

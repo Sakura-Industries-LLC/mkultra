@@ -8,8 +8,8 @@ Go from installing MKUltra to running your first cached build, interactive help,
 ## Requirements
 
 * **Linux 5.4 or later on x86_64** (`pidfd_open` and `waitid` with `P_PIDFD` are required by the tracer).
-  Network allow-lists and `sockets` patterns need Linux 5.6 or later (`pidfd_getfd` and `openat2`);
-  on an older kernel their checks fail closed, denying or refusing the calls that they inspect.
+  Network allow-lists and `sockets` patterns need Linux 5.6 or later
+  (`pidfd_getfd` and `openat2`); on an older kernel their checks fail closed, denying or refusing the calls that they inspect.
   A command's own Unix sockets ([`sockets`](../reference/starlark.md#sockets)) also need Linux 5.6 (`pidfd_getfd`);
   on an older kernel they are refused softly, like any other socket that `sockets` does not allow.
 * **Permission to trace**: `ptrace` and seccomp-BPF must be allowed (some locked-down containers restrict them).
@@ -219,7 +219,6 @@ Builds and runs that share the cache do not wait for each other:
 each works on a clone of the cache and merges its results back when it ends
 ([the clone and the merge](@/reference/command-line.md#the-clone-and-the-merge)).
 
-Use `mku cache clean` to prune entries for deleted files,
-or `mku cache reset` to wipe cached entries for the current directory (or `--all` for the whole cache);
-both wait for running builds.
+Use `mku cache clean` to prune entries for deleted files, or `mku cache reset` to wipe cached entries for the current directory
+(or `--all` for the whole cache); both wait for running builds.
 `mku cache optimize` compacts the cache, which builds also do from time to time.

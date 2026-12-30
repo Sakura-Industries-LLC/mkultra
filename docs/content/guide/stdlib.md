@@ -58,8 +58,8 @@ and `mkultra.md` loads `stdlib/service/github.star` for release tags.
   and every other keyword option of [`run()`](@/reference/starlark.md#run).
   Command helpers default to `expect=[0]` and `stream=True`
   (except `cargo_metadata()` and `crate_version()`, which default to `stream=False`), and callers can override both.
-* **Project policy stays in your repo**: proxy handling, `.env` overrides,
-  and tool resolution (such as `mise`) live in your own `build/` modules rather than in `stdlib/`.
+* **Project policy stays in your repo**: proxy handling, `.env` overrides, and tool resolution
+  (such as `mise`) live in your own `build/` modules rather than in `stdlib/`.
 
 ## Examples
 
@@ -67,7 +67,8 @@ and `mkultra.md` loads `stdlib/service/github.star` for release tags.
 
 Because MKUltra intercepts plain DNS lookups and answers them from its own cache,
 hostname rules like `"github.com"` work reliably for most tools even as GitHub's IP addresses rotate.
-For tools that use DNS over HTTPS exclusively (bypassing port-53 interception),
+For tools that use DNS over HTTPS exclusively
+(bypassing port-53 interception),
 [`stdlib/service/github.star`](@/stdlib/service-github.md) fetches GitHub's published CIDR blocks from the Meta API
 (cached locally with a 24-hour TTL) and converts them into `network` rules:
 
@@ -129,6 +130,6 @@ run("git", "push", "origin", "main", network=True, sockets=ssh_agent_sockets(), 
 
 ## License
 
-While the rest of MKUltra is licensed under AGPL-3.0-only,
-every file under `stdlib/` is licensed under **Apache-2.0** (see `stdlib/LICENSE`).
+While the rest of MKUltra is licensed under AGPL-3.0-only, every file under `stdlib/` is licensed under **Apache-2.0**
+(see `stdlib/LICENSE`).
 You can load or copy these scripts into your own repository without taking on AGPL obligations.

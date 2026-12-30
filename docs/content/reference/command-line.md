@@ -132,8 +132,8 @@ Off by default.
   Without `--verbose`, progress lines show only the short status.
 * In `mku build`, `mku run`, and `mku why`, includes environment variable values and `stdin` text in reasons.
   Without `--verbose`, reasons name changed variables without printing their values, because values may be secrets.
-* In `mku why`, shows recorded machine state for every part (not only parts named by each step)
-  and the full stored output of every step (not only line counts).
+* In `mku why`, shows recorded machine state for every part
+  (not only parts named by each step) and the full stored output of every step (not only line counts).
 * In `mku run`, prints `inline shell reason: <text>` under each executed step
   that specified an [`inline_shell_reason`](@/reference/starlark.md#inline-shell-reason).
 
@@ -230,12 +230,14 @@ Without any tag, `mku build` exits with status 2 and lists the available tags.
 
 ### `--explain`
 
-Prints the full rerun or cache reason under every step line (including cached steps),
+Prints the full rerun or cache reason under every step line
+(including cached steps),
 and prints a line at the start of each pass after pass 1 explaining why another pass is running
 (a command ran, a task program changed a file, or both).
 Each cached command is listed once, the first time the build reaches it, under its task's `unchanged` line if the task did not run.
-It also prints every fetch made by a task program (including remote modules) as `fetched`, with its kind, URL, task,
-and cache decision (including unchanged fetches), matching `mku why`.
+It also prints every fetch made by a task program
+(including remote modules)
+as `fetched`, with its kind, URL, task, and cache decision (including unchanged fetches), matching `mku why`.
 By default, MKUltra prints only tasks that ran, summarizes fully cached tasks as a single count, and does not narrate passes.
 See [Caching](@/guide/caching.md) for all reasons and [Seeing what was fetched](@/guide/fetching.md#seeing-what-was-fetched)
 for fetch decisions.
@@ -245,8 +247,8 @@ for fetch decisions.
 Caches results for commands that invoked a system call unknown to the tracer.
 By default, those results are not cached, so the command reruns on the next build.
 Either way, MKUltra warns about each such command
-(listing the unknown syscall numbers) under the `system calls the tracer does not know (cached only with --cache-unknown-syscalls)`
-summary line in [Warnings](#warnings).
+(listing the unknown syscall numbers)
+under the `system calls the tracer does not know (cached only with --cache-unknown-syscalls)` summary line in [Warnings](#warnings).
 This option is not part of a step's key, so results cached with it are reused by later builds regardless of whether the flag is set.
 
 ### `--fail-unchecked`
@@ -320,8 +322,8 @@ Unlike `mku run --json`, `mku build --json` does not require `--output`.
 
 ### `--output`
 
-`--output=<file>` writes the same JSON Lines records as `--json` to `<file>` (in an existing directory) when the build finishes,
-whether it succeeded, failed, did not settle, or was interrupted.
+`--output=<file>` writes the same JSON Lines records as `--json` to `<file>`
+(in an existing directory) when the build finishes, whether it succeeded, failed, did not settle, or was interrupted.
 If `<file>` already exists, it is overwritten in place; otherwise, MKUltra writes a new hidden file and renames it to `<file>`
 (see `--output` under [`mku execute`](#mku-execute)).
 Standard output keeps normal text output; passing `--json` as well writes the records to both.
@@ -335,8 +337,8 @@ See [The mku build records](@/reference/build-report.md) for the schema.
 Skips reading [`.mkultra.json`](@/reference/mkultra-json.md) for initial task ordering and ignores any errors in it.
 With an empty cache, the build runs tasks in discovery order.
 A successful build still updates `.mkultra.json` unless `--no-save-preload` is also passed:
-MKUltra derives the order from the cache alone and reads `.mkultra.json` only
-when saving to preserve unknown sections (replacing an invalid file silently).
+MKUltra derives the order from the cache alone and reads `.mkultra.json` only when saving to preserve unknown sections
+(replacing an invalid file silently).
 Off by default, and not part of step keys, program hashes, or records.
 
 ### `--no-save-preload`
@@ -388,16 +390,16 @@ With `--json`, standard output receives JSON Lines records instead, and `--outpu
   and each command that ran.
   A task counts as having run in a pass if any of its commands ran, a fetch changed files, its program modified a file,
   or it failed in a way not already reported in an earlier pass.
-* After the last progress line, `ok: N tasks unchanged  T` summarizes fully cached tasks (tasks that never ran in the build)
-  and the time spent checking them; this line is omitted when `N` is 0.
+* After the last progress line, `ok: N tasks unchanged  T` summarizes fully cached tasks
+  (tasks that never ran in the build) and the time spent checking them; this line is omitted when `N` is 0.
   With `--verbose`, each fully cached task prints its own `unchanged` line instead of the summary count,
   and each cached step of a task that ran prints a `cached` line.
 * No step line is printed when `run()` fails before recording a step or invoking the tracer—for example,
-  a bare program name without `PATH`, an invalid `ignore` or `track` pattern, a `~/` pattern without `HOME`,
-  an internal state error (such as an unreadable cache), or a step repeated after a tracer failure in an earlier pass.
+  a bare program name without `PATH`, an invalid `ignore` or `track` pattern, a `~/` pattern without `HOME`, an internal state error
+  (such as an unreadable cache), or a step repeated after a tracer failure in an earlier pass.
   In those cases, the task line reports `FAIL`.
-* A missing or non-executable program, a command that cannot start (such as a missing `cwd`),
-  and a tracer failure all get their own step line with `FAIL`.
+* A missing or non-executable program, a command that cannot start
+  (such as a missing `cwd`), and a tracer failure all get their own step line with `FAIL`.
 * Command output is never streamed during a build, regardless of `stream`.
   With `--verbose`, a step's captured output is printed after the step finishes.
 * On a terminal only, MKUltra displays a single live status line (`running <task>: <command>`) truncated to the terminal width.
@@ -478,12 +480,13 @@ or explanation phrase:
   (counting files written by the fetch rather than changed inputs).
 * Status details appear only with [`--verbose`](@/reference/command-line.md#v-verbose),
   [`--explain`](@/reference/command-line.md#explain), and [`mku why`](#mku-why).
-* With color enabled ([`--color`](@/reference/command-line.md#color)), statuses are colored by category (including their counts):
+* With color enabled ([`--color`](@/reference/command-line.md#color)), statuses are colored by category
+  (including their counts):
   `new` and `… changed` in cyan, `always` and `untraced` in magenta, `uncacheable` and `failed before` in yellow,
   and `unchanged` and `cached` dim.
 
-For example, when an external process modifies 2 files after a command reads them (making the previous run uncacheable),
-default output prints:
+For example, when an external process modifies 2 files after a command reads them
+(making the previous run uncacheable), default output prints:
 
 ```text
 build-release  mkultra.md:12  uncacheable (2 files)  OK  41.2s
@@ -505,22 +508,21 @@ see [Access kinds of a changed input](#access-kinds-of-a-changed-input) for how 
 
 #### Details
 
-Status details printed by `--verbose`, `--explain`, and `mku why` follow one consistent layout:
-the reason on its own line (ending with `:` if a list follows),
-then each list entry indented by two additional spaces—the path in backticks (or the item name),
-followed by `: <note>` when applicable (such as `changed by something else while the command ran`).
+Status details printed by `--verbose`, `--explain`, and `mku why` follow one consistent layout: the reason on its own line
+(ending with `:` if a list follows),
+then each list entry indented by two additional spaces—the path in backticks
+(or the item name), followed by `: <note>` when applicable (such as `changed by something else while the command ran`).
 Changed-input entries prefix the path with its access kinds (see below).
 Lists are never comma-joined on a single line: changed inputs, files modified during execution, unknown syscalls,
-environment variables, machine values, options, patterns,
-and (in `mku why`) untracked `/proc` and `/sys` accesses and network connections all appear one entry per line.
+environment variables, machine values, options, patterns, and
+(in `mku why`) untracked `/proc` and `/sys` accesses and network connections all appear one entry per line.
 Under `--verbose`, lists longer than 20 entries show the first 20 followed by `… and N more`;
 `--explain` and `mku why` print every entry.
 
 #### Access kinds of a changed input
 
-Every changed-input entry in `mku why`, `--explain`,
-and `--verbose` starts with how the command accessed the path (its access kinds), followed by the path in backticks, `: <change>`,
-and `; last written by <writer>`:
+Every changed-input entry in `mku why`, `--explain`, and `--verbose` starts with how the command accessed the path
+(its access kinds), followed by the path in backticks, `: <change>`, and `; last written by <writer>`:
 
 ```text
 ran because:
@@ -530,8 +532,8 @@ ran because:
 ```
 
 * Access kinds in order of strength are `read`, `exec`, `list`, `xattr`, `probe`, `missing`, `write`, and `unknown`.
-  A path accessed in multiple ways joins all its kinds with `+` in strength order (e.g., `read+probe`);
-  the first kind is the summary kind counted in statuses and recorded as `kind`.
+  A path accessed in multiple ways joins all its kinds with `+` in strength order
+  (e.g., `read+probe`); the first kind is the summary kind counted in statuses and recorded as `kind`.
 * `missing` marks a path that the command looked for, did not find, and that now exists.
 * `write` appears only for an input that the command also wrote (a self-inflicted rerun) or only wrote.
 * `unknown` is used when a record does not store an access kind; it never causes an explanation to fail.
@@ -545,9 +547,8 @@ The change description takes one of these forms:
   Timestamps are seconds since the Unix epoch with nine decimal places.
 * For any other change on a `probe` input, `not read, so not hashed:` followed by the change.
 * `looked for and not found, now appeared`.
-* ``entries changed: + `name`, - `name`, ~ `name` `` for added, removed,
-  or type-changed directory entries (up to 10 of each plus `and N more`), `entries changed` alone when names were not recorded,
-  or `order of entries changed`.
+* ``entries changed: + `name`, - `name`, ~ `name` `` for added, removed, or type-changed directory entries
+  (up to 10 of each plus `and N more`), `entries changed` alone when names were not recorded, or `order of entries changed`.
 * `extended attributes changed:` followed by attribute names in the same format, or alone when names are unknown.
 * `type file → directory`, or `type changed` when MKUltra cannot determine both types.
 * Otherwise, `disappeared`, or a description of what changed in size, permissions, owner, timestamps, or symlink target
@@ -577,8 +578,8 @@ that is a race and produces the uncacheable reason `changed by something else wh
 MKUltra reports how a command used each changed path,
 but never guesses whether excluding it with an [`ignore`](@/reference/starlark.md#ignore) pattern is safe—only you know how the
 command uses that path.
-The `.mkultra.json` file in the directory where MKUltra runs is the sole exception,
-excluded automatically by MKUltra itself (see [`mku build`](#mku-build)).
+The `.mkultra.json` file in the directory where MKUltra runs is the sole exception, excluded automatically by MKUltra itself
+(see [`mku build`](#mku-build)).
 Use this table as a guide when deciding whether to ignore a path:
 
 | Kind | What the command did with the path | What a change can mean for its result | What an ignore pattern gives up |
@@ -616,12 +617,12 @@ error: run(): command `cargo clippy --all-targets`: exit code 101, which `expect
 * The header shows the task name, `file:line`, the pass number (from pass 2 onward), and the failing step.
 * `command:` shows the full command, `cwd:` its working directory, and `exit:` its exit code alongside the codes `expect` accepts.
   If a signal killed the command, `signal: SIGKILL` (with the signal name) replaces `exit:`.
-* `looked for and did not find:` lists up to 5 missing paths the task probed (any of which may explain the failure),
-  each in backticks indented by two spaces.
+* `looked for and did not find:` lists up to 5 missing paths the task probed
+  (any of which may explain the failure), each in backticks indented by two spaces.
   If more than 5 paths were missing, it collapses to `looked for and did not find: N paths`; if none, the section is omitted.
 * Each line printed by the task program in its latest run appears prefixed with `print:`.
-* Captured command output appears under `output:` (for `capture = "merged"`) or under `stdout:`
-  and `stderr:` (for `capture = "split"`, the default); an empty stream displays `none`.
+* Captured command output appears under `output:` (for `capture = "merged"`) or under `stdout:` and `stderr:`
+  (for `capture = "split"`, the default); an empty stream displays `none`.
   Streams longer than 40 lines show the last 40 under `… last 40 of N lines; full output: mku why <file:line>`,
   or end with `the full output was not stored` if no stored record exists.
 * `error:` shows the Starlark error, followed by the indented source location and Starlark stack trace.
@@ -649,8 +650,8 @@ error: the build stopped at a denied network call: it started nothing new, and t
 build failed: 2 tasks, 1 failed, 1 ran, 1 cached  0.0s
 ```
 
-* The denial reports the syscall (`connect` or a send), protocol (`TCP` or `UDP`, when known), address and port,
-  and the program with its PID.
+* The denial reports the syscall (`connect` or a send), protocol
+  (`TCP` or `UDP`, when known), address and port, and the program with its PID.
   If DNS lookups during the command resolved to that address, those hostnames appear in parentheses,
   e.g. `connect to TCP 140.82.112.3:22 (github.com)`.
   Fail-closed denials show `an unknown destination`, may omit the program name, and give the specific reason: `non-native call (…)`,
@@ -730,8 +731,8 @@ For a traced command, MKUltra kills any remaining processes 2 seconds later and 
 For an untraced step, the interrupt and kill target its original process group and direct child;
 descendants that leave that process group cannot be tracked or killed by MKUltra.
 Output draining stops immediately on cancellation so inherited pipes cannot hang exit.
-MKUltra then closes its clone, merges it into the cache (step 7 [above](#mku-build)), releases and deletes the lock file,
-and exits with status 130.
+MKUltra then closes its clone, merges it into the cache
+(step 7 [above](#mku-build)), releases and deletes the lock file, and exits with status 130.
 
 ### Exit statuses
 
@@ -875,8 +876,9 @@ Task selection works the same way as the standard report
 (most recent build under a path, or a specific `TARGET`, filtered by `--cached`).
 
 * The first line gives the count: `In the most recent build under`, the path, and the number of matching steps.
-* Each step prints one header line with its task (`mkultra.md:<line> (<heading>)`), task name, step number, and command,
-  followed by an indented `reason:` line containing the stored text.
+* Each step prints one header line with its task
+  (`mkultra.md:<line> (<heading>)`),
+  task name, step number, and command, followed by an indented `reason:` line containing the stored text.
   Steps are sorted by `mkultra.md` path, task line number, and step number.
 * If no step provided a reason, it prints `No step of the most recent build under`, the path, and `gave an inline shell reason.`,
   then exits with status 0.
@@ -914,8 +916,8 @@ Prints the help for `mku why` and exits with status 0.
 * A header line: `The most recent build ran`, the matching task count, and the path (with `:<line>` for a single task).
 * Each task with its tags, marked `(failed)` if it failed or `no commands ran` if it did not run any commands.
 * For each step: its command, any [`inline_shell_reason`](@/reference/starlark.md#inline-shell-reason) as `inline shell reason:`,
-  and how it ended—`exit:` with its exit code, `signal:` with the killing signal (e.g. `signal: SIGKILL`),
-  or `exit: none` with why it failed to start.
+  and how it ended—`exit:` with its exit code, `signal:` with the killing signal
+  (e.g. `signal: SIGKILL`), or `exit: none` with why it failed to start.
   Both the outcome and output come from the stored record, so cached steps show the original run's results.
 * Step timing metadata on one line after the outcome: if the step has been restored from cache, `cached;`, the hit count,
   and `last restored at <timestamp>`, followed by total run count, last run timestamp and duration, cumulative duration,
@@ -947,18 +949,20 @@ Prints the help for `mku why` and exits with status 0.
 * Count of accesses excluded by the step's `ignore` patterns, plus accesses to `.mkultra.json` in the working directory
   (which are [never a dependency](@/reference/mkultra-json.md#never-a-dependency)).
 * Stored output: when selecting a task by `<mkultra.md>:<line>` or passing `--verbose`,
-  the full output is printed indented under `stdout:` / `stderr:` (for `capture="split"`) or `output:` (for `capture="merged"`),
-  with `none` for empty streams.
+  the full output is printed indented under `stdout:` / `stderr:` (for `capture="split"`) or `output:`
+  (for `capture="merged"`), with `none` for empty streams.
   Otherwise, a single summary line shows line counts (e.g., `stdout: 1 line, stderr: 0 lines` or `output: 60 lines`).
   Commands with `interactive = True` used the terminal directly,
   so they display `output: none stored, the command was interactive and had the terminal`.
   Commands in a task marked `interactive` show the reason `the task is interactive, so the command is untraced and runs every time`
   and have no observed accesses.
 * If a step's record is no longer in the cache, MKUltra notes that instead of showing its command, outcome, and output.
-* After the steps, every fetch made by the task (including remote modules) is listed in execution order: kind, canonical URL,
-  cache decision (checked and changed, checked and unchanged, fresh by `ttl` with age, reused from this build,
-  read at the loading module's commit, immutable, offline, or reused after a failed check with the error), before/after revisions,
-  `stale` if unverified, and file counts (written, removed, adopted) for files and trees.
+* After the steps, every fetch made by the task
+  (including remote modules)
+  is listed in execution order: kind, canonical URL, cache decision
+  (checked and changed, checked and unchanged, fresh by `ttl` with age, reused from this build, read at the loading module's commit,
+  immutable, offline, or reused after a failed check with the error), before/after revisions, `stale` if unverified, and file counts
+  (written, removed, adopted) for files and trees.
   Fetches reused silently under `on_failure="reuse"` still display their underlying error here.
   URLs never include passwords, and header values are omitted.
 * A warning for each step that reran in consecutive builds for a reason it caused itself.
@@ -1163,8 +1167,8 @@ mku cache clean
 * Preserves dependencies on paths that did not exist when recorded, because those missing-file dependencies are still valid.
 * Cleans the fetch store by removing unreferenced fetched content, leftover temporary files,
   and destination records for mirror directories that no longer exist.
-  Source records, their referenced content, and cached git repositories (shared across builds by URL) are kept;
-  only `mku cache reset --all` removes them.
+  Source records, their referenced content, and cached git repositories
+  (shared across builds by URL) are kept; only `mku cache reset --all` removes them.
   Never modifies project files.
 
 Takes no options or arguments other than `--help`.
@@ -1250,8 +1254,8 @@ Off by default.
 
 ### `--remove-mirrors`
 
-Also deletes files belonging to mirrors whose destination records are removed: specifically,
-every file listed in the record (including locally modified ones) and any directory created by the fetch that becomes empty.
+Also deletes files belonging to mirrors whose destination records are removed: specifically, every file listed in the record
+(including locally modified ones) and any directory created by the fetch that becomes empty.
 Files not written by a fetch—and any directories containing them—are left untouched.
 
 * Every recorded path must be a valid mirror path
@@ -1263,8 +1267,9 @@ Files not written by a fetch—and any directories containing them—are left un
 * Mirrored files are deleted before cache entries are removed.
   If a deletion fails, MKUltra stops with status 2, reports the failing path and how many files/directories were already deleted,
   and leaves all cache entries intact so remaining files stay tracked.
-* Combining `--remove-mirrors` with `--all` is refused (exit status 2) for a cache with a different schema version,
-  foreign identity, or missing identity, because its paths belong to another machine
+* Combining `--remove-mirrors` with `--all` is refused
+  (exit status 2)
+  for a cache with a different schema version, foreign identity, or missing identity, because its paths belong to another machine
   (and no mirror option is needed for such a cache).
 
 Mutually exclusive with `--keep-mirrors` (combining both exits with status 2).
@@ -1288,8 +1293,8 @@ Prints the help for `mku cache reset` and exits with status 0.
 * If mirror files exist in the project, `the reset removes the destination record of` and the mirror count,
   a summary of each mirror and its locally modified files, and what `--remove-mirrors` or `--keep-mirrors` will do.
 * With `--remove-mirrors`, `deleted`, the count of deleted files and directories, and the mirror count.
-* Next, `removed` with entry counts per family (including destination records), or with `--all`,
-  `wiped the whole cache: removed` and the counts.
+* Next, `removed` with entry counts per family
+  (including destination records), or with `--all`, `wiped the whole cache: removed` and the counts.
 * If the prompt is declined, prints `reset declined; nothing was removed` instead.
 
 ### Exit statuses
@@ -1387,9 +1392,8 @@ See [Observing a command](@/guide/execute.md) for usage and how to read reports.
   If `PATH` is unset in MKUltra's environment, a bare name is not found.
 * The program inherits MKUltra's full environment and current directory unchanged.
 * `mku execute` does not enforce network rules.
-  It allows and records all Unix sockets except `systemd-resolved` and `nscd`,
-  which it always refuses softly (with no override) so glibc lookups go through intercepted DNS
-  (see [soft refusals](@/reference/execute-report.md#soft-refusals)).
+  It allows and records all Unix sockets except `systemd-resolved` and `nscd`, which it always refuses softly
+  (with no override) so glibc lookups go through intercepted DNS (see [soft refusals](@/reference/execute-report.md#soft-refusals)).
 * The program inherits MKUltra's standard input, output, error, process group, and session, keeping access to the terminal.
   MKUltra does not print a banner or write to standard output; it writes to standard error only on its own errors
   (such as failing to start the program, a tracer failure, or failing to write the report).
@@ -1413,8 +1417,8 @@ Required; there is no default.
 Relative paths resolve against the current directory.
 Before starting the program, MKUltra verifies that the path is not a directory and that its parent directory exists;
 otherwise it exits with status 2 without running anything.
-If `<file>` already exists (a regular file, symlink, FIFO, or `/dev/stdout`), MKUltra opens, truncates,
-and overwrites it in place (following symlinks), preserving its inode, mode, owner, and hard links.
+If `<file>` already exists (a regular file, symlink, FIFO, or `/dev/stdout`), MKUltra opens, truncates, and overwrites it in place
+(following symlinks), preserving its inode, mode, owner, and hard links.
 In-place writes are not atomic: concurrent readers may see a truncated or partial file, and hard links see the new content.
 If `<file>` does not exist, MKUltra writes a new hidden file in the same directory and renames it into place.
 
@@ -1584,8 +1588,10 @@ This check runs after task selection and before the terminal check; nothing in t
 
 ### `--explain`
 
-Prints the full rerun or cache reasons under each command line (instead of a one-line summary), matching `mku build`,
-and prints every fetch made by the task (including remote modules and unchanged fetches) with its cache decision after the run ends.
+Prints the full rerun or cache reasons under each command line
+(instead of a one-line summary),
+matching `mku build`, and prints every fetch made by the task
+(including remote modules and unchanged fetches) with its cache decision after the run ends.
 Off by default.
 
 ### `--fail-unchecked`
@@ -1681,8 +1687,10 @@ and error; MKUltra does not capture or print its output.
     * Ctrl-Z stops MKUltra together with the command.
 * If Ctrl-C kills the command, its result has `rc = None` and `signal = 2`;
   `expect` fails the task with status 1 rather than interrupting the run.
-* Outside an `interactive = True` command (even within an `interactive` task), normal signal handling applies:
-  Ctrl-C interrupts the run with status 130, and `SIGTERM`, `SIGHUP`, and `SIGQUIT` keep their default actions.
+* Outside an `interactive = True` command
+  (even within an `interactive` task),
+  normal signal handling applies: Ctrl-C interrupts the run with status 130, and `SIGTERM`, `SIGHUP`,
+  and `SIGQUIT` keep their default actions.
 * [`mku why`](@/reference/command-line.md#mku-why) displays each command with that reason and its outcome,
   plus `output: none stored, the command was interactive and had the terminal` for `interactive = True` commands.
 * Calling [`run(..., interactive = True)`](@/reference/starlark.md#interactive) in a task not marked `interactive` fails the task
@@ -1736,8 +1744,8 @@ Otherwise:
 * No line is printed when `run()` fails before recording a step or invoking the tracer
   (such as a bare program name without `PATH`, an invalid `ignore` or `track` pattern, a `~/` pattern without `HOME`,
   or an unreadable cache); such calls are not counted as ran or cached in the summary.
-* Missing or non-executable programs, commands that fail to start (such as a missing `cwd`),
-  and tracer failures print a `run` line and count as commands that ran.
+* Missing or non-executable programs, commands that fail to start
+  (such as a missing `cwd`), and tracer failures print a `run` line and count as commands that ran.
 * With `capture = "split"` (default), stdout goes to standard output and stderr goes to standard error; with `capture = "merged"`,
   the combined stream goes to standard output.
 * Unlike `mku build`, `mku run` does not buffer output: task `print()` lines, errors on standard error,
@@ -1925,8 +1933,8 @@ Prints a dynamic shell tab-completion setup script for `mku`.
 mku completions <bash|zsh|fish|elvish>
 ```
 
-The generated script calls `mku` dynamically on `Tab` to complete build tags, runnable task names (with doc summaries),
-and `mku why` task selectors (`<name>` and `<subdir>/<name>`).
+The generated script calls `mku` dynamically on `Tab` to complete build tags, runnable task names
+(with doc summaries), and `mku why` task selectors (`<name>` and `<subdir>/<name>`).
 
 ### `SHELL`
 
@@ -1960,8 +1968,8 @@ so it never goes stale.
 * If the target file already matches the stub byte for byte, MKUltra leaves it untouched and writes nothing.
 * Any other existing file or path at that location is rejected with status 2 unless `--force` is passed.
   A target that `--force` cannot overwrite (such as a directory) still fails with status 2.
-* Writes follow the same rules as [`--output` in `mku execute`](#mku-execute):
-  existing files are overwritten in place (following symlinks), and new files are created via a hidden file renamed into place.
+* Writes follow the same rules as [`--output` in `mku execute`](#mku-execute): existing files are overwritten in place
+  (following symlinks), and new files are created via a hidden file renamed into place.
 
 ### `--force`
 

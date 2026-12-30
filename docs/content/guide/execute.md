@@ -118,8 +118,9 @@ command 1: sh -c 'cat notes.txt | wc -w'
           /usr/bin/wc: ok
 ```
 
-* **Header**: Shows whether the trace is complete, followed by totals for commands, cached commands, processes,
-  executed (non-inherited) programs, unique paths, connections, and path counts by access kind.
+* **Header**: Shows whether the trace is complete, followed by totals
+  for commands, cached commands, processes, executed (non-inherited) programs, unique paths, connections,
+  and path counts by access kind.
 * **Command block**: Lists the command's arguments, resolved executable, working directory, outcome, and trace status.
   If a trace is incomplete, each reason is listed under `trace:`.
   If MKUltra denied a network call—which only happens under `mku run --output`,
@@ -140,8 +141,8 @@ command 1: sh -c 'cat notes.txt | wc -w'
 * **Outcomes**: Each outcome is `ok`, a POSIX error name (such as `ENOENT`), or `unknown` if the call never returned.
   Unnamed error numbers are formatted as `errno` followed by the numeric code.
 
-In the example above, `sh` looked up `cat` and `wc` in `PATH`,
-while MKUltra looked up `sh` before launching it (attributed to `sh`).
+In the example above, `sh` looked up `cat` and `wc` in `PATH`, while MKUltra looked up `sh` before launching it
+(attributed to `sh`).
 Each program's dynamic linker is recorded as an `exec` under that program, and each probed `/etc/ld.so.preload`,
 which does not exist.
 A successful `exec` is attributed to the newly started program; a failed `exec` is attributed to the calling program.
@@ -350,8 +351,8 @@ MKUltra never restricts which paths a program can access, but every traced comma
 
 The traced program keeps your terminal, with a few differences in signal handling and job control compared to running it directly:
 
-* While the program runs, MKUltra ignores `SIGINT` and `SIGQUIT` (just like `time`),
-  while the program receives their default behavior.
+* While the program runs, MKUltra ignores `SIGINT` and `SIGQUIT`
+  (just like `time`), while the program receives their default behavior.
   Pressing Ctrl-C delivers `SIGINT` to the program; MKUltra waits for the process tree to exit and still writes the report.
 * MKUltra forwards `SIGTERM` and `SIGHUP` to the traced program.
   Because MKUltra cannot distinguish a signal sent only to MKUltra from one sent to the whole process group,

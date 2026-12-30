@@ -39,9 +39,10 @@ For `git+` URLs, MKUltra passes your full environment to `git`, so SSH agents, c
 MKUltra neither reads nor modifies `GIT_SSH_COMMAND` or `GIT_SSH`;
 see [Git and ssh](@/guide/fetching.md#git-and-ssh) for how non-interactive prompts are handled.
 
-MKUltra uses fixed network timeouts that cannot be changed via environment variables:
-connections (including proxy and TLS handshakes) time out after 30 seconds,
-and transfers fail after 60 seconds with no bytes sent or received (with no limit on total transfer duration).
+MKUltra uses fixed network timeouts that cannot be changed via environment variables: connections
+(including proxy and TLS handshakes)
+time out after 30 seconds, and transfers fail after 60 seconds with no bytes sent or received
+(with no limit on total transfer duration).
 Where Git supports it, MKUltra applies the same 60-second idle timeout to `git`.
 
 ## The caller's environment
@@ -52,8 +53,8 @@ The caller's environment is the process environment MKUltra inherited when it st
   (copy variables into the task environment).
   Both functions only see variables whose names and values are valid UTF-8,
   and they read from a snapshot captured once before the first task runs rather than the live process environment.
-* `mku execute` passes MKUltra's entire environment unchanged (including non-UTF-8 bytes) to the target program
-  and searches `PATH` to locate it.
+* `mku execute` passes MKUltra's entire environment unchanged
+  (including non-UTF-8 bytes) to the target program and searches `PATH` to locate it.
 * Any variable copied into a task with `env.inherit` or set via `env.caller` becomes part of each command's step key,
   so changing its value re-runs the commands that received it.
 
@@ -135,8 +136,8 @@ Applies only under `--color=auto`, is overridden by `CLICOLOR_FORCE`, and does n
 
 ## `CLICOLOR_FORCE`
 
-Forces ANSI color styling on both stdout and stderr when set to any value other than `0` (including empty),
-even when output is redirected to a file or pipe.
+Forces ANSI color styling on both stdout and stderr when set to any value other than `0`
+(including empty), even when output is redirected to a file or pipe.
 Overrides `NO_COLOR`, `CLICOLOR`, and `TERM`.
 Applies only under `--color=auto` (`--color=never` always disables color).
 Does not enable the banner or live status line when stdout is not a terminal.
@@ -169,8 +170,8 @@ Unset by default, and ignored by all other commands.
 
 * **Clone line** (printed after cloning the cache database):
   `MKUltra cache timings: clone: method <method>, <n> files (<r> reflinked, <h> hard-linked, <c> copied), <time>`.
-  `<method>` is the active copy strategy when the clone finished (`reflink`, `hard-link`, or `copy`),
-  and `<time>` is the total clone duration.
+  `<method>` is the active copy strategy when the clone finished
+  (`reflink`, `hard-link`, or `copy`), and `<time>` is the total clone duration.
 * **Merge line** (printed after merging the clone back):
   `MKUltra cache timings: merge: <n> journal entries, <a> applied, <s> skipped, <d> dropped, <time>; after it <l> L0 tables, <t> tables in all; compacted: no`.
   `<time>` covers merging, syncing the cache database, and deleting the clone.
@@ -331,9 +332,8 @@ Rules for combining endpoint schemes and AWS keys:
 * **No keys set**: an `http://` endpoint is accessed anonymously.
 * **Keys set + `https://` endpoint**: requests are signed normally.
 * **Keys set + `http://` endpoint**: requests are signed and sent only if the endpoint resolves to a loopback, private,
-  or link-local IP address
-  (`127.0.0.0/8`, `::1`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`, `169.254.0.0/16`, or `fe80::/10`),
-  whether written as a literal IP or a hostname.
+  or link-local IP address (`127.0.0.0/8`, `::1`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`, `169.254.0.0/16`,
+  or `fe80::/10`), whether written as a literal IP or a hostname.
   IPv4-mapped IPv6 addresses are evaluated as their underlying IPv4 address.
   All other addresses—including carrier-grade NAT (`100.64.0.0/10`)—are refused.
   For hostnames (including `localhost`), every resolved IP must fall within those ranges,
@@ -358,9 +358,8 @@ Comma-separated list of extra DNS servers for MKUltra's own hostname lookups in 
 Uses the same syntax as [`--dns-server`](@/reference/command-line.md#dns-server), such as `doh:1.1.1.1,dot:9.9.9.9,8.8.8.8`.
 Unset by default; an empty value does not add any servers.
 
-`MKULTRA_DNS_SERVERS` and `--dns-server` are combined:
-MKUltra uses the deduplicated union of both alongside the system resolver (`/etc/resolv.conf` and `/etc/hosts`),
-and neither overrides the other.
+`MKULTRA_DNS_SERVERS` and `--dns-server` are combined: MKUltra uses the deduplicated union of both alongside the system resolver
+(`/etc/resolv.conf` and `/etc/hosts`), and neither overrides the other.
 An invalid server specification (such as `9.9.9.9.9`) or non-UTF-8 value exits with status 2 before anything runs,
 even if `--dns-server` is valid.
 These servers are used only for MKUltra's own lookups and are not automatically added to a command's `network` allow-list.
